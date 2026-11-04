@@ -1,9 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Employee, EmployeeFilters } from '../../core/models/api.models';
+import { forkJoin } from 'rxjs';
+import { Area, Employee, EmployeeFilters, Position } from '../../core/models/api.models';
 import { EvaluationEmployee, EvaluationLabor, EvaluationScoreInput } from '../../core/models/evaluation.models';
+import { CatalogService } from '../../core/services/catalog.service';
 import { EvaluationService } from '../../core/services/evaluation.service';
 import { EmployeeService } from '../../core/services/employee.service';
 
@@ -29,6 +31,37 @@ import { EmployeeService } from '../../core/services/employee.service';
       @if (error()) { <div class="notice bad">{{ error() }}</div> }
 
       <section class="toolbar card">
+        <!-- Selectores de Área y Cargo ocultos para captura directa de Cultivo / Operario de Cultivo -->
+        <div class="filter-group hidden-filter" [hidden]="true" style="display: none !important;">
+          <label for="filter-area">Área:</label>
+          <select
+            id="filter-area"
+            class="filter-select"
+            [ngModel]="selectedAreaId()"
+            (ngModelChange)="onAreaChange($event)"
+          >
+            <option [ngValue]="null">Todas las áreas</option>
+            @for (area of areas(); track area.id_area) {
+              <option [ngValue]="area.id_area">{{ area.nombre }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="filter-group hidden-filter" [hidden]="true" style="display: none !important;">
+          <label for="filter-cargo">Cargo:</label>
+          <select
+            id="filter-cargo"
+            class="filter-select"
+            [ngModel]="selectedCargoId()"
+            (ngModelChange)="onCargoChange($event)"
+          >
+            <option [ngValue]="null">Todos los cargos</option>
+            @for (cargo of cargos(); track cargo.id_cargo) {
+              <option [ngValue]="cargo.id_cargo">{{ cargo.nombre }}</option>
+            }
+          </select>
+        </div>
+
         <div class="employee-autocomplete">
           <input
             type="text"
@@ -43,6 +76,9 @@ import { EmployeeService } from '../../core/services/employee.service';
               @for (e of filteredAvailableEmployees(); track e.id_empleado) {
                 <button type="button" class="dropdown-item" (mousedown)="selectEmployee(e)">
                   {{ e.numero_documento }} - {{ e.nombres }} {{ e.apellidos }}
+                  @if (e.cargo || e.area) {
+                    <small class="emp-meta">({{ e.area || 'Sin área' }} · {{ e.cargo || 'Sin cargo' }})</small>
+                  }
                 </button>
               } @empty {
                 <div class="dropdown-empty">No hay empleados disponibles.</div>
@@ -117,12 +153,18 @@ import { EmployeeService } from '../../core/services/employee.service';
     .header-actions { display:flex; gap:8px; }
     .card { background:#fff; border:1px solid #dce5e1; border-radius:14px; padding:16px; margin-bottom:16px; }
     .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .hidden-filter, .filter-group[hidden] { display: none !important; }
+    .filter-group { display:flex; align-items:center; gap:6px; }
+    .filter-group label { font-size:0.85rem; font-weight:600; color:#405048; white-space:nowrap; }
+    .filter-select { padding:7px 10px; border:1px solid #cbd8d2; border-radius:8px; background:#fff; font-size:0.88rem; min-width:150px; color:#1e2d27; }
+    .filter-select:focus { outline:none; border-color:#08745b; }
     .employee-autocomplete { position:relative; width:320px; }
     .employee-autocomplete input { width:100%; padding:8px; border:1px solid #cbd8d2; border-radius:8px; }
     .dropdown { position:absolute; top:100%; left:0; right:0; max-height:240px; overflow:auto; background:#fff; border:1px solid #cbd8d2; border-radius:8px; margin-top:4px; z-index:20; box-shadow:0 8px 20px rgba(0,0,0,.08); }
     .dropdown-item { display:block; width:100%; text-align:left; padding:8px 10px; border:0; background:#fff; cursor:pointer; }
     .dropdown-item:hover { background:#eef7f3; }
     .dropdown-empty { padding:10px; color:#607068; }
+    .emp-meta { color:#607068; font-size:0.75rem; margin-left:6px; }
     table { width:100%; border-collapse:collapse; }
     th,td { padding:10px; border-bottom:1px solid #e4ebe7; text-align:left; vertical-align:top; }
     th small { color:#607068; font-weight:400; }
@@ -148,9 +190,10 @@ import { EmployeeService } from '../../core/services/employee.service';
     @keyframes spin { to { transform:rotate(360deg);} }
   `],
 })
-export class EvaluationDetailComponent {
+export class EvaluationDetailComponent implements OnInit {
   private readonly api = inject(EvaluationService);
   private readonly employeesApi = inject(EmployeeService);
+  private readonly catalogService = inject(CatalogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -158,7 +201,11 @@ export class EvaluationDetailComponent {
 
   detail = signal<any>(null);
   labors = signal<EvaluationLabor[]>([]);
+  areas = signal<Area[]>([]);
+  cargos = signal<Position[]>([]);
   availableEmployees = signal<Employee[]>([]);
+  selectedAreaId = signal<number | null>(null);
+  selectedCargoId = signal<number | null>(null);
   selectedEmployeeId: number | null = null;
 
   loading = signal(false);
@@ -176,7 +223,17 @@ export class EvaluationDetailComponent {
 
   filteredAvailableEmployees = computed(() => {
     const query = this.employeeSearch().trim().toLowerCase();
-    const employees = this.availableEmployees() || [];
+    const areaId = this.selectedAreaId();
+    const cargoId = this.selectedCargoId();
+    let employees = this.availableEmployees() || [];
+
+    if (areaId != null) {
+      employees = employees.filter((emp: any) => emp.id_area === areaId);
+    }
+    if (cargoId != null) {
+      employees = employees.filter((emp: any) => emp.id_cargo === cargoId);
+    }
+
     if (!query) return employees;
     return employees.filter((emp: any) => {
       const name = `${emp.nombres || ''} ${emp.apellidos || ''}`.toLowerCase();
@@ -185,22 +242,102 @@ export class EvaluationDetailComponent {
     });
   });
 
+  ngOnInit(): void {
+    this.load();
+    this.initFiltersAndEmployees();
+  }
+
+  private initFiltersAndEmployees(): void {
+    forkJoin({
+      areas: this.catalogService.getAreas(),
+      positions: this.catalogService.getPositions(),
+    }).subscribe({
+      next: ({ areas, positions }) => {
+        this.areas.set(areas);
+        this.cargos.set(positions);
+
+        // Identificar ID por defecto para Área: "Cultivo"
+        const cultivoArea = areas.find((a) =>
+          this.normalizeText(a.nombre) === 'cultivo'
+        );
+        if (cultivoArea) {
+          this.selectedAreaId.set(cultivoArea.id_area);
+        }
+
+        // Identificar ID por defecto para Cargo: "Operario de Cultivo"
+        const operarioCargo = positions.find((p) => {
+          const norm = this.normalizeText(p.nombre);
+          return norm === 'operario de cultivo' || norm.includes('operario de cultivo');
+        });
+        if (operarioCargo) {
+          this.selectedCargoId.set(operarioCargo.id_cargo);
+        }
+
+        // Cargar empleados disponibles aplicando los filtros por defecto
+        this.loadAvailableEmployees();
+      },
+      error: () => {
+        this.loadAvailableEmployees();
+      },
+    });
+  }
+
+  private normalizeText(text?: string | null): string {
+    return (text || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
   selectEmployee(emp: any): void {
     this.selectedEmployeeId = emp.id_empleado;
     this.employeeSearch.set(`${emp.numero_documento} - ${emp.nombres} ${emp.apellidos}`);
     this.employeeDropdownOpen.set(false);
   }
 
-  closeEmployeeDropdown(): void {
-    setTimeout(() => this.employeeDropdownOpen.set(false), 150);
+  onAreaChange(areaId: number | null): void {
+    const val = areaId === null || areaId === undefined || isNaN(Number(areaId)) ? null : Number(areaId);
+    this.selectedAreaId.set(val);
+    this.selectedEmployeeId = null;
+    this.employeeSearch.set('');
+    this.loadAvailableEmployees();
   }
 
-  constructor() {
-    this.load();
-    this.employeesApi.listEmployees({ estado: 'ACTIVO' } as EmployeeFilters).subscribe({
+  onCargoChange(cargoId: number | null): void {
+    const val = cargoId === null || cargoId === undefined || isNaN(Number(cargoId)) ? null : Number(cargoId);
+    this.selectedCargoId.set(val);
+    this.selectedEmployeeId = null;
+    this.employeeSearch.set('');
+    this.loadAvailableEmployees();
+  }
+
+  loadAvailableEmployees(): void {
+    const areaId = this.selectedAreaId();
+    const cargoId = this.selectedCargoId();
+
+    this.api.getAvailableEmployees(this.id, { id_area: areaId, id_cargo: cargoId }).subscribe({
       next: (rows) => this.availableEmployees.set(rows),
-      error: () => this.availableEmployees.set([]),
+      error: () => {
+        this.employeesApi
+          .listEmployees({
+            estado_empleado: 'ACTIVO',
+            id_area: areaId,
+            id_cargo: cargoId,
+          } as EmployeeFilters)
+          .subscribe({
+            next: (rows) => {
+              const assignedIds = new Set((this.detail()?.employees || []).map((e: any) => e.id_empleado));
+              this.availableEmployees.set(rows.filter((e) => !assignedIds.has(e.id_empleado)));
+            },
+            error: () => this.availableEmployees.set([]),
+          });
+      },
     });
+  }
+
+  closeEmployeeDropdown(): void {
+    setTimeout(() => this.employeeDropdownOpen.set(false), 150);
   }
 
   load(): void {
@@ -282,8 +419,10 @@ export class EvaluationDetailComponent {
       next: () => {
         this.adding.set(false);
         this.selectedEmployeeId = null;
+        this.employeeSearch.set('');
         this.message.set('Empleado agregado correctamente.');
         this.load();
+        this.loadAvailableEmployees();
       },
       error: (e) => {
         this.adding.set(false);
@@ -296,11 +435,16 @@ export class EvaluationDetailComponent {
     this.addingAll.set(true);
     this.error.set('');
     this.message.set('');
-    this.api.addAllActiveEmployees(this.id).subscribe({
+    const filters = {
+      id_area: this.selectedAreaId(),
+      id_cargo: this.selectedCargoId(),
+    };
+    this.api.addAllActiveEmployees(this.id, filters).subscribe({
       next: (result) => {
         this.addingAll.set(false);
         this.message.set(result.mensaje || 'Empleados activos procesados.');
         this.load();
+        this.loadAvailableEmployees();
       },
       error: (e) => {
         this.addingAll.set(false);

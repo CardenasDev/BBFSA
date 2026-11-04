@@ -58,7 +58,7 @@ class EvaluationApiTest extends TestCase
     {
         DB::shouldReceive('transaction')->once()->andReturnUsing(static fn (callable $callback) => $callback());
         DB::shouldReceive('select')->once()
-            ->with('CALL SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS(?, ?, @p_insertados, @p_omitidos_duplicados, @p_mensaje)', [1, 99])
+            ->with('CALL SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS(?, ?, ?, ?, @p_insertados, @p_omitidos_duplicados, @p_mensaje)', [1, 99, 2, 5])
             ->andReturn([(object) [
                 'ID_EVALUACION_EMPLEADO' => 1,
                 'ID_EMPLEADO' => 3,
@@ -77,9 +77,33 @@ class EvaluationApiTest extends TestCase
             ->andReturn([]);
 
         $this->withToken($this->token(['EVALUACIONES_EDITAR']))
-            ->postJson('/api/evaluations/1/employees/add-all')
+            ->postJson('/api/evaluations/1/employees/add-all', [
+                'id_area' => 2,
+                'id_cargo' => 5,
+            ])
             ->assertOk()
             ->assertJsonPath('data.insertados', 74);
+    }
+
+    public function test_available_employees_can_be_queried(): void
+    {
+        DB::shouldReceive('select')->once()
+            ->with('CALL SP_BBF_EVALUACION_EMPLEADOS_DISPONIBLES(?,?,?)', [1, 2, 5])
+            ->andReturn([(object) [
+                'ID_EMPLEADO' => 10,
+                'NUMERO_DOCUMENTO' => '12345678',
+                'NOMBRES' => 'Juan',
+                'APELLIDOS' => 'Pérez',
+                'NOMBRE_COMPLETO' => 'Juan Pérez',
+                'ID_AREA' => 2,
+                'ID_CARGO' => 5,
+            ]]);
+
+        $this->withToken($this->token(['EVALUACIONES_VER']))
+            ->getJson('/api/evaluations/1/available-employees?id_area=2&id_cargo=5')
+            ->assertOk()
+            ->assertJsonPath('data.0.id_empleado', 10)
+            ->assertJsonPath('data.0.nombre_completo', 'Juan Pérez');
     }
 
     public function test_scores_can_be_registered(): void

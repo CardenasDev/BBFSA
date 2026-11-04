@@ -43,8 +43,10 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::post('import', [BulkLoadEmployeeController::class, 'import'])->middleware('permission:EMPLEADOS_CREAR');
     });
     Route::get('catalogs/document-types', [CatalogController::class, 'documentTypes'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR');
-    Route::get('catalogs/areas', [CatalogController::class, 'areas'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR');
-    Route::get('catalogs/positions', [CatalogController::class, 'positions'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR');
+    Route::get('catalogs/areas', [CatalogController::class, 'areas'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR,EVALUACIONES_VER,EVALUACIONES_EDITAR');
+    Route::get('catalogs/positions', [CatalogController::class, 'positions'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR,EVALUACIONES_VER,EVALUACIONES_EDITAR');
+    Route::get('areas', [CatalogController::class, 'areas'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR,EVALUACIONES_VER,EVALUACIONES_EDITAR,PARAMETROS_VER');
+    Route::get('cargos', [CatalogController::class, 'positions'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR,EVALUACIONES_VER,EVALUACIONES_EDITAR,PARAMETROS_VER');
     Route::get('catalogs/contract-types', [CatalogController::class, 'contractTypes'])->middleware('permission:EMPLEADOS_VER,EMPLEADOS_CREAR');
     Route::get('catalogs/departments', [CatalogController::class, 'departments'])->middleware('permission:ASPIRANTES_VER,ASPIRANTES_CREAR,ASPIRANTES_EDITAR,CONTRATACION_VER,CONTRATACION_CREAR,CONTRATACION_EDITAR');
     Route::get('catalogs/departments/{departmentId}/municipalities', [CatalogController::class, 'municipalities'])->whereNumber('departmentId')->middleware('permission:ASPIRANTES_VER,ASPIRANTES_CREAR,ASPIRANTES_EDITAR,CONTRATACION_VER,CONTRATACION_CREAR,CONTRATACION_EDITAR');
@@ -226,6 +228,7 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::get('/', [EvaluationController::class, 'index'])->middleware('permission:EVALUACIONES_VER');
         Route::post('/', [EvaluationController::class, 'store'])->middleware('permission:EVALUACIONES_CREAR');
         Route::get('{id}', [EvaluationController::class, 'show'])->whereNumber('id')->middleware('permission:EVALUACIONES_VER');
+        Route::get('{id}/available-employees', [EvaluationController::class, 'availableEmployees'])->whereNumber('id')->middleware('permission:EVALUACIONES_VER,EVALUACIONES_EDITAR');
         Route::post('{id}/employees', [EvaluationController::class, 'addEmployee'])->whereNumber('id')->middleware('permission:EVALUACIONES_EDITAR');
         Route::post('{id}/employees/add-all', [EvaluationController::class, 'addAllActiveEmployees'])->whereNumber('id')->middleware('permission:EVALUACIONES_EDITAR');
         Route::delete('{id}/employees/{employeeId}', [EvaluationController::class, 'removeEmployee'])->whereNumber(['id', 'employeeId'])->middleware('permission:EVALUACIONES_EDITAR');

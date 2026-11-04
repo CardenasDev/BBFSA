@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ApiResponse } from '../models/api.models';
+import { ApiResponse, Employee } from '../models/api.models';
 import {
   DashboardLatestEvaluation,
   EvaluationDetail,
@@ -53,7 +53,21 @@ export class EvaluationService {
       .pipe(map((r) => r.data));
   }
 
-  addAllActiveEmployees(id: number): Observable<{
+  getAvailableEmployees(
+    id: number,
+    filters: { id_area?: number | null; id_cargo?: number | null } = {},
+  ): Observable<Employee[]> {
+    return this.http
+      .get<ApiResponse<Employee[]>>(`${this.url}/${id}/available-employees`, {
+        params: this.params(filters as Record<string, unknown>),
+      })
+      .pipe(map((r) => r.data ?? []));
+  }
+
+  addAllActiveEmployees(
+    id: number,
+    filters?: { id_area?: number | null; id_cargo?: number | null },
+  ): Observable<{
     insertados: number;
     omitidos_duplicados: number;
     mensaje: string;
@@ -67,7 +81,7 @@ export class EvaluationService {
           mensaje: string;
           empleados: EvaluationEmployee[];
         }>
-      >(`${this.url}/${id}/employees/add-all`, {})
+      >(`${this.url}/${id}/employees/add-all`, filters || {})
       .pipe(
         map((r) => ({
           insertados: r.data.insertados,

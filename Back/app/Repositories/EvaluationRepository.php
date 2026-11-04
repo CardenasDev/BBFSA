@@ -141,11 +141,11 @@ class EvaluationRepository extends StoredProcedureRepository
         ]);
     }
 
-    public function addAllActiveEmployees(int $evaluationId, int $actorId): array
+    public function addAllActiveEmployees(int $evaluationId, int $actorId, ?int $areaId = null, ?int $cargoId = null): array
     {
         $rows = DB::select(
-            'CALL SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS(?, ?, @p_insertados, @p_omitidos_duplicados, @p_mensaje)',
-            [$evaluationId, $actorId]
+            'CALL SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS(?, ?, ?, ?, @p_insertados, @p_omitidos_duplicados, @p_mensaje)',
+            [$evaluationId, $actorId, $areaId, $cargoId]
         );
 
         $outRows = DB::select('SELECT @p_insertados AS insertados, @p_omitidos_duplicados AS omitidos_duplicados, @p_mensaje AS mensaje');
@@ -157,6 +157,15 @@ class EvaluationRepository extends StoredProcedureRepository
             'mensaje' => (string) ($out['mensaje'] ?? ''),
             'empleados' => array_map(static fn ($row) => array_change_key_case((array) $row, CASE_LOWER), $rows),
         ];
+    }
+
+    public function availableEmployees(int $evaluationId, ?int $areaId = null, ?int $cargoId = null): array
+    {
+        return $this->call('SP_BBF_EVALUACION_EMPLEADOS_DISPONIBLES', [
+            $evaluationId,
+            $areaId,
+            $cargoId,
+        ]);
     }
 
     public function removeEmployee(int $evaluationId, int $employeeId): int

@@ -55,11 +55,36 @@ class EvaluationController extends ApiController
         );
     }
 
-    /** Agregar todos los empleados activos a la evaluación. */
+    /** Listar empleados disponibles para agregar a la evaluación con filtros opcionales de Área y Cargo. */
+    public function availableEmployees(Request $request, int $id): JsonResponse
+    {
+        $filters = $request->validate([
+            'id_area' => ['nullable', 'integer'],
+            'id_cargo' => ['nullable', 'integer'],
+        ]);
+
+        $areaId = isset($filters['id_area']) ? (int) $filters['id_area'] : null;
+        $cargoId = isset($filters['id_cargo']) ? (int) $filters['id_cargo'] : null;
+
+        return $this->success(
+            $this->evaluation->availableEmployees($id, $areaId, $cargoId),
+            'Empleados disponibles consultados correctamente'
+        );
+    }
+
+    /** Agregar todos los empleados activos a la evaluación con filtros opcionales de Área y Cargo. */
     public function addAllActiveEmployees(Request $request, int $id): JsonResponse
     {
+        $filters = $request->validate([
+            'id_area' => ['nullable', 'integer'],
+            'id_cargo' => ['nullable', 'integer'],
+        ]);
+
+        $areaId = isset($filters['id_area']) ? (int) $filters['id_area'] : null;
+        $cargoId = isset($filters['id_cargo']) ? (int) $filters['id_cargo'] : null;
+
         return $this->success(
-            $this->evaluation->addAllActiveEmployees($id, $this->actorId($request), $this->context($request)),
+            $this->evaluation->addAllActiveEmployees($id, $areaId, $cargoId, $this->actorId($request), $this->context($request)),
             'Empleados activos procesados correctamente'
         );
     }

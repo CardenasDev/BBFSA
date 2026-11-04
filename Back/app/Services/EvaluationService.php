@@ -63,11 +63,19 @@ class EvaluationService
         return $row;
     }
 
-    public function addAllActiveEmployees(int $evaluationId, int $actor, array $context): array
+    public function availableEmployees(int $evaluationId, ?int $areaId = null, ?int $cargoId = null): array
     {
-        $result = DB::transaction(fn () => $this->repository->addAllActiveEmployees($evaluationId, $actor));
+        return $this->repository->availableEmployees($evaluationId, $areaId, $cargoId);
+    }
 
-        $this->audit->record($actor, 'EVALUACIONES', 'AGREGAR_EMPLEADOS_TODOS', 'EVALUACION', $evaluationId, null, $result, $context);
+    public function addAllActiveEmployees(int $evaluationId, ?int $areaId, ?int $cargoId, int $actor, array $context): array
+    {
+        $result = DB::transaction(fn () => $this->repository->addAllActiveEmployees($evaluationId, $actor, $areaId, $cargoId));
+
+        $this->audit->record($actor, 'EVALUACIONES', 'AGREGAR_EMPLEADOS_TODOS', 'EVALUACION', $evaluationId, null, array_merge($result, [
+            'id_area' => $areaId,
+            'id_cargo' => $cargoId,
+        ]), $context);
 
         return $result;
     }

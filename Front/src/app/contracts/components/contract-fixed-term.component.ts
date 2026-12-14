@@ -78,7 +78,7 @@ import { ContractFixedDocumentHeaderComponent } from './contract-fixed-document-
             </ol>
           }
           <p>Lo anterior, sin perjuicio de la facultad del Empleador de alterar la naturaleza de los servicios, o el sitio o recinto en que ellos han de prestarse, con la sola limitación de que se trate de labores similares y que el nuevo sitio o recinto quede dentro del mismo lugar o ciudad, sin que ello importe menoscabo para el Trabajador.</p>
-          <p><strong>TERCERA: JORNADA DE TRABAJO.</strong> La jornada de trabajo a cumplir por el Trabajador tendrá una duración de 44 horas semanales efectivas de labor, distribuidas de acuerdo con el reglamento interno de trabajo y de conformidad con la ley 2466 del 2025.</p>
+          <p><strong>TERCERA: JORNADA DE TRABAJO.</strong> La jornada de trabajo a cumplir por el Trabajador tendrá una duración de {{ workSchedule() }}, distribuidas de acuerdo con el reglamento interno de trabajo y de conformidad con la ley 2466 del 2025.</p>
           <p><strong>CUARTA: REMUNERACIÓN.</strong> El empleador pagará al trabajador por la prestación de sus servicios el salario indicado, pagadero en las oportunidades también ya señaladas.</p>
           <p><strong>PARÁGRAFO ÚNICO.</strong> El trabajador autoriza expresamente al empleador para que le descuente de su salario mensual y de su liquidación final de acreencias laborales y de cualquier otra suma que por cualquier concepto le adeude las sumas de dinero que deba pagar por concepto de las pérdidas o daños causados a los bienes del empleador recibidos por inventario ya sea por sí o por qué los se los facilitó a alguien estando bajo su responsabilidad.</p>
           <p><strong>QUINTA. AUXILIO DE TRANSPORTE.</strong> El trabajador tendrá derecho al pago de Auxilio de transporte de conformidad con lo señalado en el Código Sustantivo de trabajo y la seguridad social.</p>
@@ -118,6 +118,7 @@ import { ContractFixedDocumentHeaderComponent } from './contract-fixed-document-
           <p>Las modificaciones que se acuerden al presente contrato se anotarán a continuación de su texto.</p>
           <p><strong>DÉCIMO SEGUNDA.</strong> El trabajador para todos los efectos legales y en especial para la aplicación de parágrafo 1 de artículo 6 de la ley 2466 del 25 de junio del 2025, inciso 1, se compromete a informar por escrito y de manera inmediata al empleador, cualquier cambio de direcciones de residencia, teniéndose como suya la última dirección registrada en la hoja de vida.</p>
           <p><strong>DÉCIMO TERCERA: CLÁUSULA DE CONFIDENCIALIDAD.</strong> El trabajador manifiesta la responsabilidad de no reproducir, hacer pública o divulgar a terceros la información objeto del presente contrato y cumplir con las medidas de seguridad adecuadas al tipo de documento con el que se trabaje en lo que se tiene que ver con todo el sistema financiero que tiene acceso en la compañía mientras exista y divulgación de información del personal.</p>
+          <p><strong>DÉCIMO CUARTA.</strong> Las partes acuerdan que la firma del presente contrato se hará de forma digital o electrónica.</p>
           <h2 class="fixed-signatures-title">FIRMAS</h2>
           <table class="fixed-signatures-table">
             <tbody>
@@ -189,6 +190,7 @@ export class ContractFixedTermComponent {
   contractStartDateText(): string { return this.value(this.data().parametros.reemplazos.FECHA_INICIO_TEXTO ?? this.data().contrato.fecha_inicio); }
   contractEndDateText(): string { return this.value(this.data().parametros.reemplazos.FECHA_FIN_TEXTO ?? this.data().contrato.fecha_fin); }
   contractWorkplace(): string { return this.value(this.data().parametros.reemplazos.LUGAR_LABORES ?? this.data().contrato.lugar_labores); }
+  workSchedule(): string { return this.value(this.data().parametros.reemplazos.JORNADA_LABORAL ?? this.data().contrato.jornada_laboral ?? this.data().parametros.plantilla.valores_default?.jornada_laboral, '44 horas semanales efectivas de labor'); }
   initialContractTerm(): string { return this.value(this.data().parametros.reemplazos.TERMINO_INICIAL_CONTRATO ?? this.data().contrato.duracion_meses); }
   signatureCity(): string { return this.value(this.data().firmas.ciudad_firma ?? this.data().parametros.reemplazos.CIUDAD_FIRMA); }
   signatureDateText(): string { return this.value(this.data().firmas.fecha_firma_texto ?? this.data().parametros.reemplazos.FECHA_FIRMA_TEXTO); }

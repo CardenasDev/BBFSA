@@ -94,6 +94,7 @@ import { ContractWorkDocumentHeaderComponent } from './contract-work-document-he
           <p><strong>DECIMA.</strong> Este contrato ha sido redactado estrictamente de acuerdo con la ley y la jurisprudencia y será interpretado de buena fe y en consonancia con el Código Sustantivo del Trabajo cuyo objeto, definido en su artículo 6 de la Ley 2466 del 2025º, es lograr la justicia en las relaciones entre empleadores y trabajadores dentro de un espíritu de coordinación económica y equilibrio social. </p>
           <p><strong>DECIMO PRIMERA.</strong> El presente contrato reemplaza en su integridad y deja sin efecto alguno cualquiera otro contrato verbal o escrito celebrado por las partes con anterioridad. Las modificaciones que se acuerden al presente contrato se anotarán a continuación de su texto.</p>
           <p><strong>DECIMO SEGUNDA.</strong> El trabajador para todos los efectos legales y en especial para la aplicación del artículo 6 de la ley 2466 del 25 de junio del 2025., teniéndose como suya la última dirección registrada en la hoja de vida.</p>
+          <p><strong>DECIMO TERCERA.</strong> Las partes acuerdan que la firma del presente contrato se hará de forma digital o electrónica.</p>
         </main>
         <app-contract-document-control class="fixed-contract-page__footer work-contract-page__footer" [version]="templateVersion()" [validityDate]="templateValidityDate()" />
       </section>

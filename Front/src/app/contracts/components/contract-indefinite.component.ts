@@ -159,6 +159,10 @@ import { ContractDocumentControlComponent } from './contract-document-control.co
           <strong>NOVENA. – FORMALIDAD:</strong>
           El presente contrato reemplaza en su integridad y deja sin efecto alguno cualquiera otro contrato verbal o escrito celebrado entre las partes con anterioridad. Las modificaciones que se acuerden al presente contrato se anotarán a continuación de su texto. Para constancia se firma en dos o más ejemplares del mismo tenor y valor, ante testigos en la ciudad y fecha que se indican a continuación:
         </p>
+        <p class="doc-clause-text doc-clause-text--page-3">
+          <strong>DÉCIMA. - FIRMA DIGITAL O ELECTRÓNICA:</strong>
+          Las partes acuerdan que la firma del presente contrato se hará de forma digital o electrónica.
+        </p>
 
         <app-contract-document-control
           [version]="templateVersion()"

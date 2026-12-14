@@ -762,11 +762,11 @@ class ContractingService
             'FECHA_INICIO_TEXTO' => $this->formatDateText($row['fecha_inicio'] ?? null),
             'FECHA_FIN_TEXTO' => $this->formatDateText($resolvedEndDate),
             'LUGAR_LABORES' => $this->text($row['lugar_labores'] ?? null),
-            'TERMINO_INICIAL_CONTRATO' => $this->text($this->firstValue($row, $defaults, ['termino_inicial_contrato'])),
+            'TERMINO_INICIAL_CONTRATO' => $this->text($this->resolveInitialContractTerm($row, $defaults)),
             'NUMERO_CONTRATO' => $this->text($row['numero_contrato'] ?? null),
             'CIUDAD_FIRMA' => $this->text($this->firstValue($row, $defaults, ['ciudad_firma']) ?: 'Gachancipá, Cundinamarca'),
             'FECHA_FIRMA_TEXTO' => $this->formatDateText($signatureDate),
-            'JORNADA_LABORAL' => $this->text($row['jornada_laboral'] ?? null),
+            'JORNADA_LABORAL' => $this->text($this->firstValue($row, $defaults, ['jornada_laboral'])),
             'PERIODO_PRUEBA_DIAS' => $this->text($row['periodo_prueba_dias'] ?? null),
             'OBJETO_OBRA_LABOR' => $this->text($row['objeto_obra_labor'] ?? null),
             'PRORROGA_DIAS' => $this->text($row['prorroga_dias'] ?? null),
@@ -853,6 +853,133 @@ class ContractingService
         $interval = sprintf('+%d %s', $quantity, $term['unit']);
 
         return $startDate->modify($interval)?->format('Y-m-d');
+    }
+
+    private function resolveInitialContractTerm(array $row, array $defaults): ?string
+    {
+        $durationMonths = $row['duracion_meses'] ?? null;
+        if (is_numeric($durationMonths) && (int) $durationMonths > 0) {
+            return $this->formatContractTermMonths((int) $durationMonths);
+        }
+
+        return $this->firstValue($row, $defaults, ['termino_inicial_contrato']);
+    }
+
+    private function formatContractTermMonths(int $months): string
+    {
+        $word = mb_strtoupper($this->numberToSpanishWords($months), 'UTF-8');
+        $padded = sprintf('%02d', $months);
+        $unit = $months === 1 ? 'MES' : 'MESES';
+
+        return "{$word} ({$padded}) {$unit}";
+    }
+
+    private function numberToSpanishWords(int $number): string
+    {
+        if ($number < 0) {
+            return (string) $number;
+        }
+
+        if ($number === 0) {
+            return 'cero';
+        }
+
+        $units = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+        $teens = [
+            10 => 'diez',
+            11 => 'once',
+            12 => 'doce',
+            13 => 'trece',
+            14 => 'catorce',
+            15 => 'quince',
+        ];
+        $tens = [
+            2 => 'veinte',
+            3 => 'treinta',
+            4 => 'cuarenta',
+            5 => 'cincuenta',
+            6 => 'sesenta',
+            7 => 'setenta',
+            8 => 'ochenta',
+            9 => 'noventa',
+        ];
+
+        if ($number < 10) {
+            return $units[$number];
+        }
+
+        if ($number >= 10 && $number <= 15) {
+            return $teens[$number];
+        }
+
+        if ($number >= 16 && $number <= 19) {
+            return 'dieci' . $units[$number - 10];
+        }
+
+        if ($number >= 20 && $number <= 29) {
+            if ($number === 20) {
+                return 'veinte';
+            }
+
+            return 'veinti' . $units[$number - 20];
+        }
+
+        if ($number >= 30 && $number <= 99) {
+            $ten = intdiv($number, 10);
+            $unit = $number % 10;
+            $word = $tens[$ten];
+
+            if ($unit > 0) {
+                $word .= ' y ' . $units[$unit];
+            }
+
+            return $word;
+        }
+
+        if ($number === 100) {
+            return 'cien';
+        }
+
+        if ($number >= 101 && $number <= 199) {
+            return 'ciento ' . $this->numberToSpanishWords($number - 100);
+        }
+
+        if ($number >= 200 && $number <= 999) {
+            $hundreds = intdiv($number, 100);
+            $rest = $number % 100;
+            $hundredWords = [
+                2 => 'doscientos',
+                3 => 'trescientos',
+                4 => 'cuatrocientos',
+                5 => 'quinientos',
+                6 => 'seiscientos',
+                7 => 'setecientos',
+                8 => 'ochocientos',
+                9 => 'novecientos',
+            ];
+
+            $word = $hundredWords[$hundreds] ?? ((string) $hundreds . 'cientos');
+
+            if ($rest > 0) {
+                $word .= ' ' . $this->numberToSpanishWords($rest);
+            }
+
+            return $word;
+        }
+
+        if ($number >= 1000) {
+            $thousands = intdiv($number, 1000);
+            $rest = $number % 1000;
+            $left = $thousands === 1 ? 'mil' : $this->numberToSpanishWords($thousands) . ' mil';
+
+            if ($rest > 0) {
+                return $left . ' ' . $this->numberToSpanishWords($rest);
+            }
+
+            return $left;
+        }
+
+        return (string) $number;
     }
 
     /**

@@ -58,6 +58,8 @@
         <li>La renovacion, terminacion o no prorroga del contrato se regira por la normatividad laboral vigente.</li>
     </ul>
 
+    <p class="clause"><strong>Séptima. Firma digital o electrónica.</strong> Las partes acuerdan que la firma del presente contrato se hará de forma digital o electrónica.</p>
+
     <p class="clause">Se firma en <strong>{{ $contract['ciudad_firma'] }}</strong>, a los <strong>{{ $contract['fecha_firma_texto'] }}</strong>.</p>
 
     @include('contracts.pdf.partials.signatures', ['contract' => $contract, 'employer' => $employer])

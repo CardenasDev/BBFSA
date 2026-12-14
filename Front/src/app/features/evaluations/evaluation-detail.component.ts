@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 import { Area, Employee, EmployeeFilters, Position } from '../../core/models/api.models';
 import { EvaluationEmployee, EvaluationLabor, EvaluationScoreInput } from '../../core/models/evaluation.models';
 import { CatalogService } from '../../core/services/catalog.service';
@@ -67,6 +67,7 @@ import { EmployeeService } from '../../core/services/employee.service';
             type="text"
             placeholder="Buscar empleado por nombre o documento..."
             [value]="employeeSearch()"
+            [disabled]="employeesLoading()"
             (input)="employeeSearch.set($any($event.target).value); selectedEmployeeId = null; employeeDropdownOpen.set(true)"
             (focus)="employeeDropdownOpen.set(true)"
             (blur)="closeEmployeeDropdown()"
@@ -81,7 +82,7 @@ import { EmployeeService } from '../../core/services/employee.service';
                   }
                 </button>
               } @empty {
-                <div class="dropdown-empty">No hay empleados disponibles.</div>
+                <div class="dropdown-empty">{{ employeesLoading() ? 'Cargando empleados...' : 'No hay empleados disponibles.' }}</div>
               }
             </div>
           }
@@ -204,6 +205,7 @@ export class EvaluationDetailComponent implements OnInit {
   areas = signal<Area[]>([]);
   cargos = signal<Position[]>([]);
   availableEmployees = signal<Employee[]>([]);
+  readonly employeesLoading = signal(false);
   selectedAreaId = signal<number | null>(null);
   selectedCargoId = signal<number | null>(null);
   selectedEmployeeId: number | null = null;
@@ -316,24 +318,36 @@ export class EvaluationDetailComponent implements OnInit {
     const areaId = this.selectedAreaId();
     const cargoId = this.selectedCargoId();
 
-    this.api.getAvailableEmployees(this.id, { id_area: areaId, id_cargo: cargoId }).subscribe({
-      next: (rows) => this.availableEmployees.set(rows),
-      error: () => {
-        this.employeesApi
-          .listEmployees({
-            estado_empleado: 'ACTIVO',
-            id_area: areaId,
-            id_cargo: cargoId,
-          } as EmployeeFilters)
-          .subscribe({
-            next: (rows) => {
-              const assignedIds = new Set((this.detail()?.employees || []).map((e: any) => e.id_empleado));
-              this.availableEmployees.set(rows.filter((e) => !assignedIds.has(e.id_empleado)));
-            },
-            error: () => this.availableEmployees.set([]),
-          });
-      },
-    });
+    this.employeesLoading.set(true);
+
+    this.api
+      .getAvailableEmployees(this.id, { id_area: areaId, id_cargo: cargoId })
+      .pipe(
+        // Fallback: lista general filtrada de activos, excluyendo ya asignados.
+        catchError(() =>
+          this.employeesApi
+            .listEmployees({
+              estado_empleado: 'ACTIVO',
+              id_area: areaId,
+              id_cargo: cargoId,
+            } as EmployeeFilters)
+            .pipe(
+              map((rows) => {
+                const assignedIds = new Set(
+                  (this.detail()?.employees || []).map((e: EvaluationEmployee) => e.id_empleado),
+                );
+                return rows.filter((e) => !assignedIds.has(e.id_empleado));
+              }),
+              // Último recurso: 401/500 u otros errores -> arreglo vacío (la UI no se congela).
+              catchError(() => of([] as Employee[])),
+            ),
+        ),
+        finalize(() => this.employeesLoading.set(false)),
+      )
+      .subscribe({
+        next: (rows) => this.availableEmployees.set(rows),
+        error: () => this.availableEmployees.set([]),
+      });
   }
 
   closeEmployeeDropdown(): void {

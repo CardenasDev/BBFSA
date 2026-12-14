@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "start": "ng serve --port 4200",
     "start:qa": "ng serve --configuration=staging",
     "start:prod": "ng serve --configuration=production",
     "build": "ng build --configuration=development",

@@ -32,17 +32,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/*') || $request->expectsJson());
 
-        $error = fn (string $message, array $errors, int $status) => response()->json([
+        $error = fn (string $message, array $errors, int $status, ?string $code = null) => response()->json(array_filter([
             'success' => false,
             'message' => $message,
             'errors' => (object) $errors,
-        ], $status);
+            'code' => $code,
+        ], static fn (mixed $value): bool => $value !== null), $status);
 
         $exceptions->render(function (ValidationException $e, Request $request) use ($error) {
             return ($request->is('api/*') || $request->expectsJson()) ? $error('Los datos enviados no son válidos.', $e->errors(), 422) : null;
         });
         $exceptions->render(function (ApiException $e, Request $request) use ($error) {
-            return ($request->is('api/*') || $request->expectsJson()) ? $error($e->getMessage(), $e->errors, $e->status) : null;
+            return ($request->is('api/*') || $request->expectsJson()) ? $error($e->getMessage(), $e->errors, $e->status, $e->errorCode) : null;
         });
         $exceptions->render(function (AuthenticationException $e, Request $request) use ($error) {
             return ($request->is('api/*') || $request->expectsJson()) ? $error('No autenticado.', [], 401) : null;

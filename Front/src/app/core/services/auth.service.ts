@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SessionNotificationService } from './session-notification.service';
 import {
   ApiResponse, AuthUser, ChangePasswordRequest, LoginResponse, MeResponse,
   Permission, Role, TokenResponse,
@@ -15,6 +16,7 @@ const KEYS = {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly sessionNotice = inject(SessionNotificationService);
   private readonly userState = signal<AuthUser | null>(this.read<AuthUser>(KEYS.user));
   private readonly roleState = signal<Role[]>(this.read<Role[]>(KEYS.roles) ?? []);
   private readonly permissionState = signal<Permission[]>(this.read<Permission[]>(KEYS.permissions) ?? []);
@@ -25,8 +27,9 @@ export class AuthService {
   readonly authenticated = computed(() => !!this.getAccessToken() && !!this.userState());
 
   login(usuario: string, password: string): Observable<LoginResponse> {
-    return this.http.post<ApiResponse<LoginResponse>>(`${environment.apiUrl}/auth/login`, { usuario, password })
-      .pipe(map((response) => response.data), tap((data) => this.storeLogin(data)));
+    return this.http.post<ApiResponse<LoginResponse>>(`${environment.apiUrl}/auth/login`, { usuario, password }, {
+      headers: new HttpHeaders({ 'Content-Type': 'application/json', 'Accept': 'application/json' }),
+    }).pipe(map((response) => response.data), tap((data) => this.storeLogin(data)));
   }
 
   logout(): Observable<void> {
@@ -69,6 +72,7 @@ export class AuthService {
 
   private storeLogin(data: LoginResponse): void {
     this.storeTokens(data); this.storeIdentity(data);
+    this.sessionNotice.reset(); // reactiva el interceptor tras re-autenticarse
   }
 
   private storeTokens(data: TokenResponse): void {

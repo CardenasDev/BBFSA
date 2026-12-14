@@ -19,6 +19,7 @@ DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_PANEL_GERENCIAL_OBTENER`;
 DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_REGISTRAR_CALIFICACIONES`;
 DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_EMPLEADO_AGREGAR`;
 DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS`;
+DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_EMPLEADOS_DISPONIBLES`;
 DROP PROCEDURE IF EXISTS `SP_BBF_EVALUACION_CREAR`;
 
 -- ------------------------------------------------------------
@@ -158,7 +159,28 @@ SELECT
   `e`.`NUMERO_DOCUMENTO` AS `NUMERO_DOCUMENTO`,
   CONCAT_WS(' ', `e`.`NOMBRES`, `e`.`APELLIDOS`) AS `EMPLEADO`,
   COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) AS `TOTAL_SEMANA`,
-  COUNT(`ed`.`ID_EVALUACION_DETALLE`) AS `TOTAL_LABORES_REGISTRADAS`
+  COUNT(`ed`.`ID_EVALUACION_DETALLE`) AS `TOTAL_LABORES_REGISTRADAS`,
+  CASE
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) = 0 THEN ''
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) >= 500 THEN 'EXCELENTE'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) > 400 THEN '100'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) <= 250 THEN 'LLAMADO DE ATENCION'
+    ELSE 'FALTA'
+  END AS `ESTADO_SEMANA`,
+  CASE
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) = 0 THEN ''
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) >= 500 THEN 'EXCELENTE'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) > 400 THEN '100'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) <= 250 THEN 'LLAMADO DE ATENCION'
+    ELSE 'FALTA'
+  END AS `ESTADO`,
+  CASE
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) = 0 THEN ''
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) >= 500 THEN 'EXCELENTE'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) > 400 THEN '100'
+    WHEN COALESCE(SUM(`ed`.`VALOR_OBTENIDO`), 0) <= 250 THEN 'LLAMADO DE ATENCION'
+    ELSE 'FALTA'
+  END AS `ESTADO_TOTAL_SEMANA`
 FROM `bbf_evaluacion_empleados` `ee`
 INNER JOIN `bbf_empleados` `e` ON `e`.`ID_EMPLEADO` = `ee`.`ID_EMPLEADO`
 LEFT JOIN `bbf_evaluacion_detalles` `ed` ON `ed`.`ID_EVALUACION_EMPLEADO` = `ee`.`ID_EVALUACION_EMPLEADO`
@@ -177,7 +199,7 @@ INSERT INTO `bbf_evaluacion_labores` (`CODIGO`,`NOMBRE`,`DESCRIPCION`,`PONDERACI
 ('PALO_SECO','Palo Seco','Labor de palo seco',1000.00,7,1),
 ('BARRIDA','Barrida','Labor de barrida',1000.00,8,1),
 ('ENMALLE','Enmalle','Labor de enmalle',1000.00,9,1),
-('REPORTE_FITO','Reporte Fito','Reporte fitosanitario',1000.00,10,1);
+('REPORTE_FITO','Manejo de Camas','Labor de manejo de camas',1000.00,10,1);
 
 -- ============================================================
 -- 8. PROCEDIMIENTOS ALMACENADOS
@@ -251,13 +273,15 @@ BEGIN
     WHERE `ee`.`ID_EVALUACION` = P_ID_EVALUACION AND `ee`.`ID_EMPLEADO` = P_ID_EMPLEADO;
 END ;;
 
--- 8.3 Agregar todos los empleados activos (patron capacitaciones)
+-- 8.3 Agregar todos los empleados activos con filtros opcionales de Área y Cargo
 CREATE DEFINER=`root`@`localhost` PROCEDURE `SP_BBF_EVALUACION_AGREGAR_EMPLEADOS_TODOS`(
-    IN P_ID_EVALUACION INT,
-    IN P_ID_USUARIO INT,
-    OUT P_INSERTADOS INT,
-    OUT P_OMITIDOS_DUPLICADOS INT,
-    OUT P_MENSAJE VARCHAR(500)
+    IN  P_ID_EVALUACION        INT,
+    IN  P_ID_USUARIO           INT,
+    IN  P_ID_AREA              INT,      -- NULL = todos los áreas
+    IN  P_ID_CARGO             INT,      -- NULL = todos los cargos
+    OUT P_INSERTADOS           INT,
+    OUT P_OMITIDOS_DUPLICADOS  INT,
+    OUT P_MENSAJE              VARCHAR(500)
 )
 BEGIN
     DECLARE V_ESTADO VARCHAR(20);
@@ -272,11 +296,13 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se pueden agregar empleados a una evaluacion cerrada/completada.';
     END IF;
 
-    -- Contar omitidos ANTES de insertar (empleados activos que ya estaban asignados)
+    -- Contar duplicados ANTES de insertar (empleados del filtro que ya participan)
     SELECT COUNT(*) INTO P_OMITIDOS_DUPLICADOS
     FROM `bbf_empleados` `E`
     WHERE `E`.`ESTADO_EMPLEADO` = 'ACTIVO'
-      AND `E`.`ELIMINADO` = 0
+      AND IFNULL(`E`.`ELIMINADO`, 0) = 0
+      AND (P_ID_AREA  IS NULL OR `E`.`ID_AREA`  = P_ID_AREA)
+      AND (P_ID_CARGO IS NULL OR `E`.`ID_CARGO` = P_ID_CARGO)
       AND EXISTS (
           SELECT 1 FROM `bbf_evaluacion_empleados` `EE`
           WHERE `EE`.`ID_EVALUACION` = P_ID_EVALUACION AND `EE`.`ID_EMPLEADO` = `E`.`ID_EMPLEADO`
@@ -293,7 +319,9 @@ BEGIN
         P_ID_USUARIO
     FROM `bbf_empleados` `E`
     WHERE `E`.`ESTADO_EMPLEADO` = 'ACTIVO'
-      AND `E`.`ELIMINADO` = 0
+      AND IFNULL(`E`.`ELIMINADO`, 0) = 0
+      AND (P_ID_AREA  IS NULL OR `E`.`ID_AREA`  = P_ID_AREA)
+      AND (P_ID_CARGO IS NULL OR `E`.`ID_CARGO` = P_ID_CARGO)
       AND NOT EXISTS (
           SELECT 1 FROM `bbf_evaluacion_empleados` `EE`
           WHERE `EE`.`ID_EVALUACION` = P_ID_EVALUACION AND `EE`.`ID_EMPLEADO` = `E`.`ID_EMPLEADO`
@@ -307,6 +335,35 @@ BEGIN
     FROM `bbf_evaluacion_empleados` `EE`
     INNER JOIN `bbf_empleados` `E` ON `E`.`ID_EMPLEADO` = `EE`.`ID_EMPLEADO`
     WHERE `EE`.`ID_EVALUACION` = P_ID_EVALUACION
+    ORDER BY `E`.`NOMBRES`, `E`.`APELLIDOS`;
+END ;;
+
+-- 8.3b Listar empleados activos disponibles para agregar a la evaluación
+--       (excluye ya asignados; filtra por área y cargo si se proporcionan)
+CREATE DEFINER=`root`@`localhost` PROCEDURE `SP_BBF_EVALUACION_EMPLEADOS_DISPONIBLES`(
+    IN P_ID_EVALUACION INT,
+    IN P_ID_AREA       INT,   -- NULL = todos los áreas
+    IN P_ID_CARGO      INT    -- NULL = todos los cargos
+)
+BEGIN
+    SELECT
+        `E`.`ID_EMPLEADO`,
+        `E`.`NUMERO_DOCUMENTO`,
+        `E`.`NOMBRES`,
+        `E`.`APELLIDOS`,
+        CONCAT_WS(' ', `E`.`NOMBRES`, `E`.`APELLIDOS`) AS `NOMBRE_COMPLETO`,
+        `E`.`ID_AREA`,
+        `E`.`ID_CARGO`
+    FROM `bbf_empleados` `E`
+    WHERE `E`.`ESTADO_EMPLEADO` = 'ACTIVO'
+      AND IFNULL(`E`.`ELIMINADO`, 0) = 0
+      AND (P_ID_AREA  IS NULL OR `E`.`ID_AREA`  = P_ID_AREA)
+      AND (P_ID_CARGO IS NULL OR `E`.`ID_CARGO` = P_ID_CARGO)
+      AND NOT EXISTS (
+          SELECT 1 FROM `bbf_evaluacion_empleados` `EE`
+          WHERE `EE`.`ID_EVALUACION` = P_ID_EVALUACION
+            AND `EE`.`ID_EMPLEADO`   = `E`.`ID_EMPLEADO`
+      )
     ORDER BY `E`.`NOMBRES`, `E`.`APELLIDOS`;
 END ;;
 

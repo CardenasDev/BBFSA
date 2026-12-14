@@ -1,8 +1,4 @@
 ﻿<IfModule mod_rewrite.c>
-    <IfModule mod_negotiation.c>
-        Options -MultiViews -Indexes
-    </IfModule>
-
     RewriteEngine On
 
     # Handle Authorization Header
@@ -20,24 +16,5 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# Security Headers
-<IfModule mod_headers.c>
-    Header always set X-Content-Type-Options "nosniff"
-    Header always set X-Frame-Options "SAMEORIGIN"
-    Header always set X-XSS-Protection "1; mode=block"
-    Header always set Referrer-Policy "strict-origin-when-cross-origin"
-</IfModule>
-
-# Prevent access to sensitive files
-<FilesMatch "^\.">
-    Order allow,deny
-    Deny from all
-</FilesMatch>
-
-<FilesMatch "(artisan|composer\.(json|lock)|package\.json|phpunit\.xml|\.env.*|QA\.env|DEV\.env)">
-    Order allow,deny
-    Deny from all
-</FilesMatch>
-
-# Disable directory browsing
-Options -Indexes
+# Security headers are applied by Laravel/Apache vhost config in cPanel to
+# avoid "Options/Headers not allowed" 500 errors on shared hosting.

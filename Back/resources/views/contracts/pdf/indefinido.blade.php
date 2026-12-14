@@ -44,6 +44,8 @@
     <p class="clause"><strong>Quinta. Informacion del trabajador.</strong> EL(LA) TRABAJADOR(A) declara como direccion <strong>{{ $contract['direccion_residencia'] }}</strong>, telefono <strong>{{ $contract['telefono'] }}</strong>, correo <strong>{{ $contract['correo_personal'] }}</strong>, lugar de nacimiento <strong>{{ $contract['lugar_nacimiento'] }}</strong> y nacionalidad <strong>{{ $contract['nacionalidad'] }}</strong>.</p>
     <p class="clause"><strong>Sexta. Terminacion.</strong> El presente contrato podra darse por terminado por las causales legales, reglamentarias o disciplinarias aplicables.</p>
 
+    <p class="clause"><strong>Séptima. Firma digital o electrónica.</strong> Las partes acuerdan que la firma del presente contrato se hará de forma digital o electrónica.</p>
+
     <p class="clause">Se firma en <strong>{{ $contract['ciudad_firma'] }}</strong>, a los <strong>{{ $contract['fecha_firma_texto'] }}</strong>.</p>
 
     @include('contracts.pdf.partials.signatures', ['contract' => $contract, 'employer' => $employer])

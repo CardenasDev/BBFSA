@@ -10,6 +10,7 @@ class ApiException extends RuntimeException
         string $message,
         public readonly int $status = 400,
         public readonly array $errors = [],
+        public readonly ?string $errorCode = null,
     ) {
         parent::__construct($message);
     }

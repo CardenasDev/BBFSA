@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\DomainController;
 use App\Http\Controllers\Api\DotationController;
 use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\EmployeeController;
+use App\Http\Controllers\Api\FileCleanupController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MyToolDeliveryController;
 use App\Http\Controllers\Api\NoveltyController;
@@ -100,6 +101,10 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::get('system', [\App\Http\Controllers\Api\ParametersController::class, 'systemParametersList'])->middleware('permission:PARAMETROS_VER');
         Route::post('system', [\App\Http\Controllers\Api\ParametersController::class, 'storeSystemParameter'])->middleware('permission:PARAMETROS_ADMINISTRAR');
         Route::put('system/{id}', [\App\Http\Controllers\Api\ParametersController::class, 'updateSystemParameter'])->whereNumber('id')->middleware('permission:PARAMETROS_ADMINISTRAR');
+
+        Route::get('limpieza', [FileCleanupController::class, 'index'])->middleware('permission:ARCHIVOS_LIMPIEZA_VER');
+        Route::get('limpieza/preview', [FileCleanupController::class, 'preview'])->middleware('permission:ARCHIVOS_LIMPIEZA_VER');
+        Route::post('limpieza/delete', [FileCleanupController::class, 'delete'])->middleware('permission:ARCHIVOS_LIMPIEZA_ELIMINAR');
     });
     Route::prefix('applicants')->group(function (): void {
         Route::get('/', [ApplicantController::class, 'index'])->middleware('permission:ASPIRANTES_VER');

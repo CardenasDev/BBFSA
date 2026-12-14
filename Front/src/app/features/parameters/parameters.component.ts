@@ -25,6 +25,9 @@ import { AuthService } from '../../core/services/auth.service';
         <a class="card" routerLink="/admin/parameters/medical-exam-types">Exámenes médicos</a>
         <a class="card" routerLink="/admin/parameters/uniform-items">Artículos de dotación</a>
         <a class="card" routerLink="/admin/parameters/system">Parámetros sistema</a>
+        @if (auth.hasPermission('ARCHIVOS_LIMPIEZA_VER')) {
+          <a class="card" routerLink="/admin/parameters/limpieza">Limpieza de archivos</a>
+        }
       </div>
     </section>
   `,

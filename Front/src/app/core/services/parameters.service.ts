@@ -22,6 +22,9 @@ import {
   SaveSystemParameterPayload,
   DepartmentParameter,
   MunicipalityParameter,
+  CleanupFile,
+  CleanupFilters,
+  CleanupDeleteResult,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -167,5 +170,26 @@ export class ParametersService {
 
   updateSystemParameter(id: number, payload: SaveSystemParameterPayload): Observable<SystemParameter> {
     return this.http.put<ApiResponse<SystemParameter>>(`${this.base}/system/${id}`, payload).pipe(map((r) => r.data));
+  }
+
+  listCleanupFiles(filters: CleanupFilters = {}): Observable<CleanupFile[]> {
+    let params = new HttpParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    });
+    return this.http.get<ApiResponse<CleanupFile[]>>(`${this.base}/limpieza`, { params }).pipe(map((r) => r.data ?? []));
+  }
+
+  previewCleanupFile(ruta: string): Observable<Blob> {
+    return this.http.get(`${this.base}/limpieza/preview`, {
+      params: new HttpParams().set('ruta', ruta),
+      responseType: 'blob',
+    });
+  }
+
+  deleteCleanupFiles(rutas: string[], confirmar = true): Observable<CleanupDeleteResult> {
+    return this.http.post<ApiResponse<CleanupDeleteResult>>(`${this.base}/limpieza/delete`, { rutas, confirmar }).pipe(map((r) => r.data));
   }
 }

@@ -1405,3 +1405,26 @@ export interface CreateReturnPayload {
   details: CreateReturnDetail[];
   evidence: File[];
 }
+
+export interface CleanupFile {
+  ruta: string;
+  nombre: string;
+  origen: 'PUBLICO' | 'PRIVADO';
+  fecha_mtime: string;
+  peso_bytes: number;
+  mime_type: string;
+  referenciado: boolean;
+  tablas_referencia: string[];
+  preview_url: string;
+}
+
+export interface CleanupFilters {
+  date_from?: string;
+  date_to?: string;
+  origen?: 'PUBLICO' | 'PRIVADO' | '';
+}
+
+export interface CleanupDeleteResult {
+  eliminados: number;
+  fallidos: Array<{ ruta: string; motivo: string }>;
+}

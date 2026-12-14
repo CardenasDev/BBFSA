@@ -573,6 +573,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/parameters/system-parameters.component').then((m) => m.ParametersSystemParametersComponent),
       },
       {
+        path: 'parameters/limpieza',
+        canActivate: [permissionGuard],
+        data: { permissions: ['ARCHIVOS_LIMPIEZA_VER'] },
+        loadComponent: () => import('./features/parameters/limpieza.component').then((m) => m.ParametersLimpiezaComponent),
+      },
+      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),

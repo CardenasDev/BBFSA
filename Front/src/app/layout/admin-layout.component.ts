@@ -305,6 +305,7 @@ export class AdminLayoutComponent {
         { label: 'Departamentos y municipios', icon: 'G', route: '/admin/parameters/geography', permissions: ['PARAMETROS_VER'] },
         { label: 'Artículos de dotación', icon: 'D', route: '/admin/parameters/uniform-items', permissions: ['PARAMETROS_VER'] },
         { label: 'Parámetros sistema', icon: 'P', route: '/admin/parameters/system', permissions: ['PARAMETROS_VER'] },
+        { label: 'Limpieza', icon: 'L', route: '/admin/parameters/limpieza', permissions: ['ARCHIVOS_LIMPIEZA_VER'] },
       ],
     },
     { label: 'Mi perfil', icon: 'M', route: '/admin/profile', permissions: ['MI_PERFIL_VER'] },
@@ -375,6 +376,11 @@ export class AdminLayoutComponent {
 
     if (path === '/admin/employees' || path.startsWith('/admin/employees/')) {
       this.openMenu.set('employees');
+      return;
+    }
+
+    if (path.startsWith('/admin/parameters')) {
+      this.openMenu.set('parameters');
       return;
     }
 

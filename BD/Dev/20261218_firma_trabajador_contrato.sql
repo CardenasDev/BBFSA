@@ -1,0 +1,162 @@
+-- ============================================================
+-- BBF SisAdmin - Firma dibujada del trabajador en contratos
+-- Delta: no reescribe los snapshots BD/PRD/* ni BD/QA/*
+-- ============================================================
+
+-- 1) Columna que conserva la URL publica relativa de la firma dibujada.
+SET @bbf_tiene_firma_trabajador = (
+    SELECT COUNT(*)
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'bbf_empleado_contratos'
+      AND COLUMN_NAME = 'FIRMA_TRABAJADOR_URL'
+);
+
+SET @bbf_sql_firma_trabajador = IF(
+    @bbf_tiene_firma_trabajador = 0,
+    'ALTER TABLE `bbf_empleado_contratos` ADD COLUMN `FIRMA_TRABAJADOR_URL` VARCHAR(500) DEFAULT NULL AFTER `ARCHIVO_CONTRATO_URL`',
+    'SELECT 1'
+);
+
+PREPARE bbf_stmt_firma_trabajador FROM @bbf_sql_firma_trabajador;
+EXECUTE bbf_stmt_firma_trabajador;
+DEALLOCATE PREPARE bbf_stmt_firma_trabajador;
+
+-- 2) Persistencia de la referencia (el archivo PNG se guarda en public/uploads/contracts/{id}/).
+DROP PROCEDURE IF EXISTS `SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR`;
+
+DELIMITER ;;
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR`(
+    IN P_ID_EMPLEADO_CONTRATO INT,
+    IN P_FIRMA_TRABAJADOR_URL VARCHAR(500)
+)
+BEGIN
+    DECLARE V_EXISTE_CONTRATO INT DEFAULT 0;
+    DECLARE V_URL_ANTERIOR VARCHAR(500) DEFAULT NULL;
+
+    SELECT COUNT(*), MAX(FIRMA_TRABAJADOR_URL)
+    INTO V_EXISTE_CONTRATO, V_URL_ANTERIOR
+    FROM bbf_empleado_contratos
+    WHERE ID_EMPLEADO_CONTRATO = P_ID_EMPLEADO_CONTRATO
+      AND IFNULL(ELIMINADO, 0) = 0;
+
+    IF V_EXISTE_CONTRATO = 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'El contrato indicado no existe o fue eliminado.';
+    END IF;
+
+    UPDATE bbf_empleado_contratos
+    SET FIRMA_TRABAJADOR_URL = P_FIRMA_TRABAJADOR_URL,
+        UPDATED_AT = CURRENT_TIMESTAMP
+    WHERE ID_EMPLEADO_CONTRATO = P_ID_EMPLEADO_CONTRATO
+      AND IFNULL(ELIMINADO, 0) = 0;
+
+    SELECT ROW_COUNT() AS FILAS_AFECTADAS,
+           V_URL_ANTERIOR AS FIRMA_TRABAJADOR_URL_ANTERIOR;
+END ;;
+
+DELIMITER ;
+
+-- 3) Lectura para generacion: la columna viaja en el bloque de firmas.
+DROP PROCEDURE IF EXISTS `SP_BBF_CONTRATACION_CONTRATO_DATOS_GENERAR`;
+
+DELIMITER ;;
+
+CREATE DEFINER=`root`@`localhost` PROCEDURE `SP_BBF_CONTRATACION_CONTRATO_DATOS_GENERAR`(
+    IN P_ID_EMPLEADO_CONTRATO INT
+)
+BEGIN
+    SELECT
+        EC.ID_EMPLEADO_CONTRATO,
+        EC.ID_EMPLEADO,
+
+        E.ID_ASPIRANTE_ORIGEN,
+        E.NUMERO_DOCUMENTO,
+        E.NOMBRES,
+        E.APELLIDOS,
+        CONCAT(E.NOMBRES, ' ', E.APELLIDOS) AS NOMBRE_COMPLETO,
+        E.CORREO,
+        E.TELEFONO,
+        E.FECHA_INGRESO,
+        E.ESTADO_EMPLEADO,
+
+        TD.NOMBRE AS TIPO_DOCUMENTO,
+
+        FI.FECHA_NACIMIENTO,
+        FI.LUGAR_NACIMIENTO,
+        FI.NACIONALIDAD,
+        FI.DEPARTAMENTO_NACIMIENTO,
+        FI.CIUDAD_RESIDENCIA,
+        FI.DEPARTAMENTO_RESIDENCIA,
+        FI.DIRECCION_RESIDENCIA,
+        FI.TELEFONO_ALTERNO,
+        FI.CORREO_PERSONAL,
+        FI.ESTADO_CIVIL,
+        FI.NIVEL_EDUCATIVO,
+        FI.PERSONAS_A_CARGO,
+        FI.NUMERO_HIJOS,
+
+        EC.ID_TIPO_CONTRATO,
+        TC.NOMBRE AS TIPO_CONTRATO,
+
+        EC.ID_PLANTILLA_CONTRATO,
+        CP.NOMBRE_PLANTILLA,
+        CP.CODIGO_FORMATO,
+        CP.VERSION_FORMATO,
+        CP.FECHA_VIGENCIA,
+        CP.TIPO_CARGO_CONTRATO AS TIPO_CARGO_PLANTILLA,
+        CP.ARCHIVO_PLANTILLA_URL,
+        CP.ARCHIVO_PLANTILLA_RUTA,
+        CP.FORMATO_SALIDA_DEFAULT,
+        CP.CONFIG_CAMPOS_JSON,
+        CP.VALORES_DEFAULT_JSON,
+
+        EC.ID_AREA,
+        A.NOMBRE AS AREA,
+        EC.ID_CARGO,
+        C.NOMBRE AS CARGO,
+
+        EC.FECHA_INICIO,
+        EC.FECHA_FIN,
+        EC.DURACION_MESES,
+        EC.SALARIO_BASE,
+        EC.AUXILIO_TRANSPORTE,
+        EC.PERIODO_PAGO,
+        EC.LUGAR_LABORES,
+        EC.NUMERO_CONTRATO,
+        EC.TIPO_CARGO_CONTRATO,
+        EC.OBJETO_OBRA_LABOR,
+        EC.PRORROGA_DIAS,
+        EC.CLAUSULA_FUNCIONES,
+        EC.JORNADA_LABORAL,
+        EC.PERIODO_PRUEBA_DIAS,
+        EC.ESTADO_CONTRATO,
+        EC.ARCHIVO_CONTRATO_URL,
+        EC.FIRMA_TRABAJADOR_URL,
+        EC.OBSERVACIONES,
+
+        CURRENT_DATE() AS FECHA_GENERACION
+
+    FROM bbf_empleado_contratos EC
+    INNER JOIN bbf_empleados E
+        ON E.ID_EMPLEADO = EC.ID_EMPLEADO
+       AND IFNULL(E.ELIMINADO, 0) = 0
+    LEFT JOIN bbf_tipos_documento TD
+        ON TD.ID_TIPO_DOCUMENTO = E.ID_TIPO_DOCUMENTO
+    LEFT JOIN bbf_empleado_ficha_ingreso FI
+        ON FI.ID_EMPLEADO = E.ID_EMPLEADO
+       AND IFNULL(FI.ELIMINADO, 0) = 0
+    LEFT JOIN bbf_tipos_contrato TC
+        ON TC.ID_TIPO_CONTRATO = EC.ID_TIPO_CONTRATO
+    LEFT JOIN bbf_contrato_plantillas CP
+        ON CP.ID_PLANTILLA_CONTRATO = EC.ID_PLANTILLA_CONTRATO
+    LEFT JOIN bbf_areas A
+        ON A.ID_AREA = EC.ID_AREA
+    LEFT JOIN bbf_cargos C
+        ON C.ID_CARGO = EC.ID_CARGO
+    WHERE EC.ID_EMPLEADO_CONTRATO = P_ID_EMPLEADO_CONTRATO
+      AND IFNULL(EC.ELIMINADO, 0) = 0
+    LIMIT 1;
+END ;;
+DELIMITER ;

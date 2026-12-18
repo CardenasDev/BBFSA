@@ -24,6 +24,7 @@ class ContractingApiTest extends TestCase
             'GET|HEAD api/contracting/contract-templates',
             'GET|HEAD api/contracting/contracts/{employeeContractId}/generation-data',
             'POST api/contracting/contracts/{employeeContractId}/sign',
+            'POST api/contracting/contracts/{employeeContractId}/worker-signature',
             'GET|HEAD api/contracting/employees/{employeeId}/profile',
             'POST api/contracting/employees/{employeeId}/profile',
             'GET|HEAD api/contracting/employees/{employeeId}/contracts',
@@ -434,6 +435,7 @@ class ContractingApiTest extends TestCase
                 'DURACION_MESES' => 3,
                 'VALORES_DEFAULT_JSON' => '{"termino_inicial_contrato":"TRES (03) MESES"}',
                 'CONFIG_CAMPOS_JSON' => '{"nombre":true}',
+                'FIRMA_TRABAJADOR_URL' => '/uploads/contracts/7/firma_guardada.png',
             ]]);
 
         $this->withToken($this->tokenWithPermissions(['CONTRATACION_VER']))
@@ -455,7 +457,8 @@ class ContractingApiTest extends TestCase
             ->assertJsonPath('data.parametros.plantilla.id_plantilla_contrato', 9)
             ->assertJsonPath('data.parametros.plantilla.config_campos.nombre', true)
             ->assertJsonPath('data.parametros.plantilla.formato_salida_default', 'PDF')
-            ->assertJsonPath('data.parametros.reemplazos.FECHA_FIN_TEXTO', '23 de octubre de 2026');
+            ->assertJsonPath('data.parametros.reemplazos.FECHA_FIN_TEXTO', '23 de octubre de 2026')
+            ->assertJsonPath('data.firmas.firma_trabajador_url', '/uploads/contracts/7/firma_guardada.png');
     }
 
     public function test_alerts_endpoint_accepts_dias_antes(): void
@@ -735,6 +738,95 @@ class ContractingApiTest extends TestCase
         File::deleteDirectory(public_path('uploads/contracts/404'));
     }
 
+    public function test_save_worker_signature_stores_png_and_persists_reference(): void
+    {
+        File::deleteDirectory(public_path('uploads/contracts/7'));
+
+        DB::shouldReceive('select')->once()
+            ->withArgs(function (string $sql, array $parameters): bool {
+                return $sql === 'CALL SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR(?,?)'
+                    && $parameters[0] === 7
+                    && str_starts_with($parameters[1], '/uploads/contracts/7/firma_')
+                    && str_ends_with($parameters[1], '.png');
+            })
+            ->andReturn([(object) [
+                'FILAS_AFECTADAS' => 1,
+                'FIRMA_TRABAJADOR_URL_ANTERIOR' => null,
+            ]]);
+
+        $response = $this->withToken($this->tokenWithPermissions(['CONTRATACION_EDITAR']))
+            ->postJson('/api/contracting/contracts/7/worker-signature', [
+                'firma' => $this->pngDataUrl(),
+            ]);
+
+        $url = $response->assertOk()->json('data.firma_trabajador_url');
+        $this->assertStringStartsWith('/uploads/contracts/7/firma_', $url);
+        $this->assertFileExists(public_path(ltrim($url, '/')));
+        File::deleteDirectory(public_path('uploads/contracts/7'));
+    }
+
+    public function test_save_worker_signature_removes_previous_file_on_redraw(): void
+    {
+        $directory = public_path('uploads/contracts/7');
+        if (! File::isDirectory($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+        $previous = 'uploads/contracts/7/firma_anterior.png';
+        File::put(public_path($previous), 'png');
+
+        DB::shouldReceive('select')->once()
+            ->withArgs(fn (string $sql, array $parameters): bool => $sql === 'CALL SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR(?,?)'
+                && $parameters[0] === 7)
+            ->andReturn([(object) [
+                'FILAS_AFECTADAS' => 1,
+                'FIRMA_TRABAJADOR_URL_ANTERIOR' => '/'.$previous,
+            ]]);
+
+        $response = $this->withToken($this->tokenWithPermissions(['CONTRATACION_EDITAR']))
+            ->postJson('/api/contracting/contracts/7/worker-signature', [
+                'firma' => $this->pngDataUrl(),
+            ]);
+
+        $response->assertOk();
+        $this->assertFileDoesNotExist(public_path($previous));
+        $this->assertFileExists(public_path(ltrim($response->json('data.firma_trabajador_url'), '/')));
+        File::deleteDirectory(public_path('uploads/contracts/7'));
+    }
+
+    public function test_save_worker_signature_rejects_non_png_payloads(): void
+    {
+        $token = $this->tokenWithPermissions(['CONTRATACION_EDITAR']);
+
+        $this->withToken($token)->postJson('/api/contracting/contracts/7/worker-signature', [
+            'firma' => 'no-es-una-imagen',
+        ])->assertUnprocessable()->assertJsonValidationErrors('firma');
+
+        $this->withToken($token)->postJson('/api/contracting/contracts/7/worker-signature', [
+            'firma' => 'data:image/jpeg;base64,aGVsbG8=',
+        ])->assertUnprocessable()->assertJsonValidationErrors('firma');
+    }
+
+    public function test_save_worker_signature_deletes_new_file_when_stored_procedure_returns_no_result(): void
+    {
+        File::deleteDirectory(public_path('uploads/contracts/404'));
+
+        DB::shouldReceive('select')->once()
+            ->withArgs(fn (string $sql, array $parameters): bool => $sql === 'CALL SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR(?,?)'
+                && $parameters[0] === 404)
+            ->andReturn([]);
+
+        $this->withToken($this->tokenWithPermissions(['CONTRATACION_EDITAR']))
+            ->postJson('/api/contracting/contracts/404/worker-signature', [
+                'firma' => $this->pngDataUrl(),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'No fue posible guardar la firma del trabajador.');
+
+        $this->assertFalse(File::isDirectory(public_path('uploads/contracts/404'))
+            && count(File::files(public_path('uploads/contracts/404'))) > 0);
+        File::deleteDirectory(public_path('uploads/contracts/404'));
+    }
+
     public function test_health_employees_and_dotations_routes_still_exist(): void
     {
         $this->getJson('/api/health')->assertOk();
@@ -749,6 +841,7 @@ class ContractingApiTest extends TestCase
             ['GET', '/api/contracting/contract-templates'],
             ['GET', '/api/contracting/contracts/7/generation-data'],
             ['POST', '/api/contracting/contracts/7/sign'],
+            ['POST', '/api/contracting/contracts/7/worker-signature'],
             ['GET', '/api/contracting/employees/5/profile'],
             ['POST', '/api/contracting/employees/5/profile'],
             ['GET', '/api/contracting/employees/5/contracts'],
@@ -771,6 +864,11 @@ class ContractingApiTest extends TestCase
             ['DELETE', '/api/contracting/employees/5/documents/7'],
             ['GET', '/api/contracting/employees/5/documents/7/file'],
         ];
+    }
+
+    private function pngDataUrl(): string
+    {
+        return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+8QAAAABJRU5ErkJggg==';
     }
 
     private function tokenWithPermissions(array $permissions): string

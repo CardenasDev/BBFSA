@@ -4,16 +4,18 @@ import { finalize } from 'rxjs';
 import { ContractFixedTermComponent } from '../components/contract-fixed-term.component';
 import { ContractIndefiniteComponent } from '../components/contract-indefinite.component';
 import { ContractWorkComponent } from '../components/contract-work.component';
+import { ContractSignaturePadComponent } from '../components/contract-signature-pad.component';
 import { BaseContractComponent } from '../components/base-contract.component';
 import { ContractGenerationData, ContractRendererType } from '../models/contract-generation.models';
 import { ContractService } from '../services/contract.service';
+import { AuthService } from '../../core/services/auth.service';
 import { apiErrorMessage } from '../../shared/api-error';
 import { resolveContractRenderer } from '../contract-renderer.util';
 import { validateWorkContractData } from '../contract-work-validation.util';
 
 @Component({
   standalone: true,
-  imports: [BaseContractComponent, ContractIndefiniteComponent, ContractFixedTermComponent, ContractWorkComponent],
+  imports: [BaseContractComponent, ContractIndefiniteComponent, ContractFixedTermComponent, ContractWorkComponent, ContractSignaturePadComponent],
   styles: [
     `
       :host {
@@ -63,6 +65,10 @@ import { validateWorkContractData } from '../contract-work-validation.util';
           display: none !important;
         }
 
+        app-contract-signature-pad {
+          display: none !important;
+        }
+
         .print-view {
           width: 210mm;
           min-height: 0;
@@ -83,6 +89,11 @@ import { validateWorkContractData } from '../contract-work-validation.util';
   template: `
     <div class="print-view">
       <div class="print-toolbar">
+        @if (auth.hasPermission('CONTRATACION_EDITAR')) {
+          <button class="btn secondary" type="button" (click)="openSignaturePad()" [disabled]="loading() || !contractData()">
+            Firma digital
+          </button>
+        }
         <button class="btn primary" type="button" (click)="printContract()">Imprimir / Guardar como PDF</button>
         <button class="btn ghost" type="button" (click)="goBack()">Volver</button>
       </div>
@@ -113,17 +124,32 @@ import { validateWorkContractData } from '../contract-work-validation.util';
           }
         </div>
       }
+
+      @if (signaturePadOpen()) {
+        <app-contract-signature-pad
+          [saving]="savingSignature()"
+          [error]="signatureError()"
+          (accepted)="saveSignature($event)"
+          (cancelled)="closeSignaturePad()"
+        ></app-contract-signature-pad>
+      }
     </div>
   `,
 })
 export class ContractPrintComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly contractService = inject(ContractService);
+  readonly auth = inject(AuthService);
 
   readonly loading = signal(false);
   readonly error = signal('');
   readonly contractData = signal<ContractGenerationData | null>(null);
   readonly renderer = signal<ContractRendererType>('base');
+  readonly signaturePadOpen = signal(false);
+  readonly savingSignature = signal(false);
+  readonly signatureError = signal('');
+
+  private employeeContractId = 0;
 
   ngOnInit(): void {
     const employeeContractId = Number(this.route.snapshot.paramMap.get('employeeContractId'));
@@ -132,7 +158,51 @@ export class ContractPrintComponent implements OnInit {
       return;
     }
 
+    this.employeeContractId = employeeContractId;
     this.loadContract(employeeContractId);
+  }
+
+  openSignaturePad(): void {
+    if (!this.auth.hasPermission('CONTRATACION_EDITAR')) return;
+    this.signatureError.set('');
+    this.signaturePadOpen.set(true);
+  }
+
+  closeSignaturePad(): void {
+    if (this.savingSignature()) return;
+    this.signaturePadOpen.set(false);
+    this.signatureError.set('');
+  }
+
+  saveSignature(dataUrl: string): void {
+    if (!this.employeeContractId || this.savingSignature()) return;
+    if (!this.auth.hasPermission('CONTRATACION_EDITAR')) {
+      this.signatureError.set('No tiene permiso para guardar la firma del trabajador.');
+      return;
+    }
+
+    this.savingSignature.set(true);
+    this.signatureError.set('');
+
+    this.contractService.saveWorkerSignature(this.employeeContractId, dataUrl)
+      .pipe(finalize(() => this.savingSignature.set(false)))
+      .subscribe({
+        next: (saved) => {
+          const current = this.contractData();
+          if (current) {
+            this.contractData.set({
+              ...current,
+              firmas: { ...current.firmas, firma_trabajador_url: saved.firma_trabajador_url },
+            });
+          }
+
+          this.signaturePadOpen.set(false);
+          this.signatureError.set('');
+        },
+        error: (error) => {
+          this.signatureError.set(apiErrorMessage(error, 'No fue posible guardar la firma del trabajador.'));
+        },
+      });
   }
 
   printContract(): void {

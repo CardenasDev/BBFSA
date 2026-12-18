@@ -313,6 +313,7 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::get('parameters/minimum-salary', [ContractingController::class, 'minimumSalary'])->middleware('permission:CONTRATACION_CREAR');
         Route::get('contracts/{employeeContractId}/generation-data', [ContractingController::class, 'getContractGenerationData'])->whereNumber('employeeContractId')->middleware('permission:CONTRATACION_VER');
         Route::post('contracts/{employeeContractId}/sign', [ContractingController::class, 'signContract'])->whereNumber('employeeContractId')->middleware('permission:CONTRATACION_EDITAR');
+        Route::post('contracts/{employeeContractId}/worker-signature', [ContractingController::class, 'saveWorkerSignature'])->whereNumber('employeeContractId')->middleware('permission:CONTRATACION_EDITAR');
         Route::get('employees/{employeeId}/profile', [ContractingController::class, 'getProfile'])->whereNumber('employeeId')->middleware('permission:CONTRATACION_VER');
         Route::post('employees/{employeeId}/profile', [ContractingController::class, 'saveProfile'])->whereNumber('employeeId')->middleware('permission:CONTRATACION_CREAR,CONTRATACION_EDITAR');
         Route::get('employees/{employeeId}/contracts', [ContractingController::class, 'listContracts'])->whereNumber('employeeId')->middleware('permission:CONTRATACION_HISTORIAL_VER');

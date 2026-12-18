@@ -343,6 +343,16 @@
   font-weight: 700;
 }
 
+.worker-signature {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 92pt;
+  object-fit: contain;
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
 .sign-name-row td {
   background: var(--contract-table-bg);
   font-weight: 700;

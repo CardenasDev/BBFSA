@@ -180,6 +180,66 @@ class ContractingService
         return $registered;
     }
 
+    public function saveWorkerSignature(int $employeeContractId, int $userId, array $data, array $context): array
+    {
+        $dataUrl = $data['firma'] ?? '';
+        if (! is_string($dataUrl)
+            || ! preg_match('/^data:image\/png;base64,([A-Za-z0-9+\/]+={0,2})$/', $dataUrl, $matches)
+        ) {
+            throw new ApiException('La firma debe ser una imagen PNG en formato data URL.', 422);
+        }
+
+        $binary = base64_decode($matches[1], true);
+        if ($binary === false
+            || ! str_starts_with($binary, "\x89PNG\r\n\x1a\n")
+            || strlen($binary) > 2000000
+        ) {
+            throw new ApiException('La firma debe ser una imagen PNG valida.', 422);
+        }
+
+        $relativeDirectory = "uploads/contracts/{$employeeContractId}";
+        $directory = public_path($relativeDirectory);
+        if (! File::isDirectory($directory)) {
+            File::makeDirectory($directory, 0755, true);
+        }
+
+        $filename = sprintf('firma_%s_%s.png', now()->format('Ymd_His'), Str::lower(Str::random(6)));
+        $absolutePath = "{$directory}/{$filename}";
+        $publicUrl = "/{$relativeDirectory}/{$filename}";
+
+        if (file_put_contents($absolutePath, $binary) === false) {
+            throw new ApiException('No fue posible almacenar la firma del trabajador.', 422);
+        }
+
+        try {
+            $saved = $this->contracting->saveWorkerSignature($employeeContractId, $publicUrl);
+        } catch (Throwable $exception) {
+            File::delete($absolutePath);
+            throw $exception;
+        }
+
+        if ((int) ($saved['filas_afectadas'] ?? 0) < 1) {
+            File::delete($absolutePath);
+            throw new ApiException('No fue posible guardar la firma del trabajador.', 422);
+        }
+
+        $previousUrl = $saved['firma_trabajador_url_anterior'] ?? null;
+        if (is_string($previousUrl) && $previousUrl !== '' && $previousUrl !== $publicUrl) {
+            $this->deleteWorkerSignatureFile($employeeContractId, $previousUrl);
+        }
+
+        $this->audit->record($userId, 'CONTRATACION', 'CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR', 'CONTRATO_EMPLEADO', $employeeContractId, [
+            'firma_trabajador_url' => $previousUrl,
+        ], [
+            'firma_trabajador_url' => $publicUrl,
+        ], $context);
+
+        return [
+            'id_empleado_contrato' => $employeeContractId,
+            'firma_trabajador_url' => $publicUrl,
+        ];
+    }
+
     public function getContractGenerationData(int $employeeContractId): array
     {
         $row = $this->contracting->getContractGenerationData($employeeContractId)
@@ -282,12 +342,14 @@ class ContractingService
                 'fecha_firma_texto' => $this->formatDateText($signatureDate),
                 'nombre_representante_legal' => $row['nombre_representante_legal'] ?? null,
                 'cargo_representante_legal' => $row['cargo_representante_legal'] ?? null,
+                'firma_trabajador_url' => $this->blankToNull($row['firma_trabajador_url'] ?? null),
             ], [
                 'ciudad_firma',
                 'fecha_firma',
                 'fecha_firma_texto',
                 'nombre_representante_legal',
                 'cargo_representante_legal',
+                'firma_trabajador_url',
             ]),
             'parametros' => [
                 'plantilla' => $this->onlyPresent($row, [
@@ -685,6 +747,33 @@ class ContractingService
     private function deleteSignedContractFile(?string $relativePath): void
     {
         if (! $relativePath || ! str_starts_with($relativePath, 'uploads/contracts/')) {
+            return;
+        }
+
+        $path = public_path($relativePath);
+        if (File::exists($path)) {
+            File::delete($path);
+        }
+    }
+
+    private function deleteWorkerSignatureFile(int $employeeContractId, ?string $url): void
+    {
+        $relativePath = is_string($url) ? ltrim($url, '/') : '';
+        if ($relativePath === ''
+            || str_contains($relativePath, '..')
+        ) {
+            return;
+        }
+
+        $signaturePrefix = "uploads/contracts/{$employeeContractId}/";
+        if (! str_starts_with($relativePath, $signaturePrefix)) {
+            return;
+        }
+
+        $filename = substr($relativePath, strlen($signaturePrefix));
+        if ($filename === '' || basename($filename) !== $filename
+            || ! preg_match('/^firma_[A-Za-z0-9_-]+\.png$/', $filename)
+        ) {
             return;
         }
 

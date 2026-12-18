@@ -69,6 +69,22 @@ describe('ContractWorkComponent', () => {
     expect(element.textContent).toContain('FIRMAS');
   });
 
+  it('renders the worker signature image instead of the placeholder when a URL is available', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ContractWorkComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ContractWorkComponent);
+    const data = buildData();
+    data.firmas.firma_trabajador_url = '/uploads/contracts/7/firma.png';
+    fixture.componentRef.setInput('data', data);
+    fixture.detectChanges();
+
+    const workerCell = (fixture.nativeElement as HTMLElement).querySelector('.fixed-sign-row td:nth-child(2)');
+    expect(workerCell?.querySelector('img.worker-signature')).not.toBeNull();
+    expect(workerCell?.textContent).not.toContain('(Firme aquí)');
+  });
+
   it('does not render null or undefined placeholders', async () => {
     await TestBed.configureTestingModule({
       imports: [ContractWorkComponent],

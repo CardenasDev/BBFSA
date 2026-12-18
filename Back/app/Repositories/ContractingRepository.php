@@ -170,6 +170,14 @@ class ContractingRepository extends StoredProcedureRepository
         ]) ?? [];
     }
 
+    public function saveWorkerSignature(int $employeeContractId, string $firmaUrl): array
+    {
+        return $this->first('SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR', [
+            $employeeContractId,
+            $firmaUrl,
+        ]) ?? [];
+    }
+
     private function booleanToDatabase(mixed $value): ?int
     {
         if ($value === null || $value === '') {

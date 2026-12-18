@@ -56,6 +56,16 @@
   margin-bottom: 0;
 }
 
+.worker-signature {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 64pt;
+  object-fit: contain;
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
 @media print {
   .work-contract-page {
     overflow: hidden;

@@ -34,6 +34,7 @@
 .fixed-signatures-title { margin:10pt 0 6pt; font-size:12pt; }
 .fixed-signatures-table { font-size:8.35pt; page-break-inside:avoid; break-inside:avoid; }
 .fixed-sign-row td { height:78pt; text-align:center; vertical-align:bottom; }
+.worker-signature { display:inline-block; max-width:100%; max-height:64pt; object-fit:contain; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .fixed-signature-caption { margin:10pt 0 8pt; }
 .fixed-signature-location { font-size:8.35pt; page-break-inside:avoid; break-inside:avoid; }
 .fixed-signature-location th { width:30%; background:#d7e0ea; text-align:left; }

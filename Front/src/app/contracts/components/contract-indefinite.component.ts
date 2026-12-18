@@ -1,5 +1,6 @@
-import { Component, ViewEncapsulation, input } from '@angular/core';
+import { Component, ViewEncapsulation, computed, input } from '@angular/core';
 import { ContractGenerationData } from '../models/contract-generation.models';
+import { resolveContractSignatureUrl } from '../services/contract.service';
 import { ContractDocumentHeaderComponent } from './contract-document-header.component';
 import { ContractDocumentControlComponent } from './contract-document-control.component';
 
@@ -189,7 +190,13 @@ import { ContractDocumentControlComponent } from './contract-document-control.co
               </tr>
               <tr class="sign-row">
                 <td><span>(Firme aquí)</span></td>
-                <td><span>(Firme aquí)</span></td>
+                <td>
+                  @if (workerSignatureUrl(); as signatureUrl) {
+                    <img class="worker-signature" [src]="signatureUrl" alt="Firma dibujada del trabajador" />
+                  } @else {
+                    <span>(Firme aquí)</span>
+                  }
+                </td>
               </tr>
               <tr class="sign-name-row">
                 <td>{{ companyName() }}</td>
@@ -237,6 +244,7 @@ import { ContractDocumentControlComponent } from './contract-document-control.co
 })
 export class ContractIndefiniteComponent {
   readonly data = input.required<ContractGenerationData>();
+  readonly workerSignatureUrl = computed(() => resolveContractSignatureUrl(this.data().firmas.firma_trabajador_url));
 
   contract(): ContractGenerationData['contrato'] {
     return this.data().contrato;

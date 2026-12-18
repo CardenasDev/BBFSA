@@ -32,6 +32,22 @@ class ContractingRepositoryTest extends TestCase
         $this->assertSame(7, $result['id_empleado_contrato']);
     }
 
+    public function test_save_worker_signature_calls_expected_stored_procedure(): void
+    {
+        DB::shouldReceive('select')->once()
+            ->with('CALL SP_BBF_CONTRATACION_CONTRATO_FIRMA_TRABAJADOR_GUARDAR(?,?)', [
+                7, '/uploads/contracts/7/firma_x.png',
+            ])
+            ->andReturn([(object) [
+                'FILAS_AFECTADAS' => 1,
+                'FIRMA_TRABAJADOR_URL_ANTERIOR' => null,
+            ]]);
+
+        $result = app(ContractingRepository::class)->saveWorkerSignature(7, '/uploads/contracts/7/firma_x.png');
+
+        $this->assertSame(1, $result['filas_afectadas']);
+    }
+
     public function test_read_methods_call_expected_stored_procedures(): void
     {
         DB::shouldReceive('select')->once()

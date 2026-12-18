@@ -9,6 +9,7 @@ use App\Http\Requests\ListContractTemplatesRequest;
 use App\Http\Requests\RegisterEmployeeDocumentRequest;
 use App\Http\Requests\SaveContractingProfileRequest;
 use App\Http\Requests\SaveSocialSecurityRequest;
+use App\Http\Requests\SaveWorkerSignatureRequest;
 use App\Http\Requests\SignEmployeeContractRequest;
 use App\Http\Requests\UpdateEmployeeDocumentRequest;
 use App\Http\Resources\ContractGenerationDataResource;
@@ -179,6 +180,29 @@ class ContractingController extends ApiController
         return $this->success(
             $this->contracting->signContract($employeeContractId, $this->actorId($request), $request->validated(), $this->context($request)),
             'Contrato firmado registrado correctamente',
+        );
+    }
+
+    /**
+     * Guardar firma dibujada del trabajador
+     *
+     * Permiso requerido: CONTRATACION_EDITAR.
+     *
+     * Recibe `firma` como data URL `image/png;base64,...`. Es una representacion grafica dibujada
+     * con puntero: no es una firma electronica ni juridicamente valida.
+     *
+     * @response array{success: bool, message: string, data: array{id_empleado_contrato: int, firma_trabajador_url: string}}
+     */
+    public function saveWorkerSignature(SaveWorkerSignatureRequest $request, int $employeeContractId): JsonResponse
+    {
+        return $this->success(
+            $this->contracting->saveWorkerSignature(
+                $employeeContractId,
+                $this->actorId($request),
+                $request->validated(),
+                $this->context($request),
+            ),
+            'Firma del trabajador guardada correctamente',
         );
     }
 

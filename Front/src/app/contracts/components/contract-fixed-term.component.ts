@@ -1,5 +1,6 @@
-import { Component, ViewEncapsulation, input } from '@angular/core';
+import { Component, ViewEncapsulation, computed, input } from '@angular/core';
 import { ContractGenerationData } from '../models/contract-generation.models';
+import { resolveContractSignatureUrl } from '../services/contract.service';
 import { ContractDocumentControlComponent } from './contract-document-control.component';
 import { ContractFixedDocumentHeaderComponent } from './contract-fixed-document-header.component';
 
@@ -123,7 +124,16 @@ import { ContractFixedDocumentHeaderComponent } from './contract-fixed-document-
           <table class="fixed-signatures-table">
             <tbody>
               <tr><th>EL EMPLEADOR</th><th>EL(LA) TRABAJADOR(A)</th></tr>
-              <tr class="fixed-sign-row"><td>(Firme aquí)</td><td>(Firme aquí)</td></tr>
+              <tr class="fixed-sign-row">
+                <td>(Firme aquí)</td>
+                <td>
+                  @if (workerSignatureUrl(); as signatureUrl) {
+                    <img class="worker-signature" [src]="signatureUrl" alt="Firma dibujada del trabajador" />
+                  } @else {
+                    (Firme aquí)
+                  }
+                </td>
+              </tr>
               <tr><td><strong>{{ companyName() }}</strong></td><td><strong>{{ employeeFullName() }}</strong></td></tr>
               <tr><td>{{ companyNitLabel() }}</td><td>{{ employeeDocumentType() }} {{ employeeDocumentNumber() }}</td></tr>
               <tr><td></td><td><strong>Dirección:</strong> {{ employeeAddress() }}</td></tr>
@@ -146,6 +156,7 @@ import { ContractFixedDocumentHeaderComponent } from './contract-fixed-document-
 })
 export class ContractFixedTermComponent {
   readonly data = input.required<ContractGenerationData>();
+  readonly workerSignatureUrl = computed(() => resolveContractSignatureUrl(this.data().firmas.firma_trabajador_url));
 
   private readonly defaultAdministrativeFunctions = [
     'Realizar la labor a que se refiere el presente contrato y acatar el Reglamento Interno de Trabajo y de Seguridad Industrial.',

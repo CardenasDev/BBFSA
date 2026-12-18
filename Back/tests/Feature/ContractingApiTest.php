@@ -804,6 +804,21 @@ class ContractingApiTest extends TestCase
         $this->withToken($token)->postJson('/api/contracting/contracts/7/worker-signature', [
             'firma' => 'data:image/jpeg;base64,aGVsbG8=',
         ])->assertUnprocessable()->assertJsonValidationErrors('firma');
+
+        $invalidPng = 'data:image/png;base64,'.base64_encode("\x89PNG\r\n\x1a\ninvalid");
+        $this->withToken($token)->postJson('/api/contracting/contracts/7/worker-signature', [
+            'firma' => $invalidPng,
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'La firma debe ser una imagen PNG valida.');
+    }
+
+    public function test_save_worker_signature_requires_edit_permission(): void
+    {
+        $this->withToken($this->tokenWithPermissions(['CONTRATACION_VER']))
+            ->postJson('/api/contracting/contracts/7/worker-signature', [
+                'firma' => $this->pngDataUrl(),
+            ])
+            ->assertForbidden();
     }
 
     public function test_save_worker_signature_deletes_new_file_when_stored_procedure_returns_no_result(): void

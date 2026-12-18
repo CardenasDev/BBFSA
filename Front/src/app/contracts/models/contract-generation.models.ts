@@ -71,7 +71,7 @@ export interface ContractSignatureData {
   fecha_firma_texto?: string;
   nombre_representante_legal?: string;
   cargo_representante_legal?: string;
-  firma_trabajador_url?: string;
+  firma_trabajador_url?: string | null;
 }
 
 export interface ContractTemplateData {

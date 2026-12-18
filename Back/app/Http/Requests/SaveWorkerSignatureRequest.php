@@ -10,7 +10,7 @@ class SaveWorkerSignatureRequest extends ApiRequest
             'firma' => [
                 'required',
                 'string',
-                'max:2000000',
+                'max:2700000',
                 'regex:/^data:image\/png;base64,[A-Za-z0-9+\/]+={0,2}$/',
             ],
         ];

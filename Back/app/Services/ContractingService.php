@@ -190,9 +190,12 @@ class ContractingService
         }
 
         $binary = base64_decode($matches[1], true);
+        $image = $binary === false ? false : @getimagesizefromstring($binary);
         if ($binary === false
             || ! str_starts_with($binary, "\x89PNG\r\n\x1a\n")
             || strlen($binary) > 2000000
+            || ! is_array($image)
+            || ($image['mime'] ?? null) !== 'image/png'
         ) {
             throw new ApiException('La firma debe ser una imagen PNG valida.', 422);
         }
@@ -207,7 +210,9 @@ class ContractingService
         $absolutePath = "{$directory}/{$filename}";
         $publicUrl = "/{$relativeDirectory}/{$filename}";
 
-        if (file_put_contents($absolutePath, $binary) === false) {
+        $bytesWritten = file_put_contents($absolutePath, $binary);
+        if ($bytesWritten !== strlen($binary)) {
+            File::delete($absolutePath);
             throw new ApiException('No fue posible almacenar la firma del trabajador.', 422);
         }
 

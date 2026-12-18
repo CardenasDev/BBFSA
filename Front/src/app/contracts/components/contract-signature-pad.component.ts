@@ -129,7 +129,10 @@ export class ContractSignaturePadComponent implements AfterViewInit {
   onPointerUp(event: PointerEvent): void {
     if (!this.drawing) return;
     this.drawing = false;
-    this.pad?.nativeElement.releasePointerCapture?.(event.pointerId);
+    const canvas = this.pad?.nativeElement;
+    if (canvas?.hasPointerCapture?.(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId);
+    }
   }
 
   accept(): void {

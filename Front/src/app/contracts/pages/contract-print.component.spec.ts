@@ -7,7 +7,7 @@ import { ContractGenerationData } from '../models/contract-generation.models';
 import { ContractService } from '../services/contract.service';
 import { ContractPrintComponent } from './contract-print.component';
 
-function buildData(signatureUrl?: string): ContractGenerationData {
+function buildData(signatureUrl?: string, contractTypeId = 4): ContractGenerationData {
   return {
     empresa: { razonSocial: 'BBF S.A.S', nit: '900000000-1' },
     empleado: {
@@ -17,7 +17,7 @@ function buildData(signatureUrl?: string): ContractGenerationData {
       direccion_residencia: 'Calle 10 # 10 - 10',
     },
     contrato: {
-      id_tipo_contrato: 4,
+      id_tipo_contrato: contractTypeId,
       cargo: 'Operario',
       salario_base: 1423500,
       fecha_inicio: '2026-07-23',
@@ -31,7 +31,7 @@ function buildData(signatureUrl?: string): ContractGenerationData {
       ...(signatureUrl ? { firma_trabajador_url: signatureUrl } : {}),
     },
     parametros: {
-      plantilla: { id_tipo_contrato: 4, codigo_formato: 'BBTH-F-014' },
+      plantilla: { id_tipo_contrato: contractTypeId, codigo_formato: 'BBTH-F-014' },
       reemplazos: { CODIGO_FORMATO: 'BBTH-F-014' },
     },
   };
@@ -40,7 +40,7 @@ function buildData(signatureUrl?: string): ContractGenerationData {
 describe('ContractPrintComponent firma digital', () => {
   let saveWorkerSignature: ReturnType<typeof vi.fn>;
 
-  async function setup(initialSignatureUrl?: string, canEdit = true) {
+  async function setup(initialSignatureUrl?: string, canEdit = true, contractTypeId = 4) {
     saveWorkerSignature = vi.fn(() =>
       of({ id_empleado_contrato: 7, firma_trabajador_url: '/uploads/contracts/7/firma_nueva.png' }),
     );
@@ -53,7 +53,7 @@ describe('ContractPrintComponent firma digital', () => {
         {
           provide: ContractService,
           useValue: {
-            getContractGenerationData: () => of(buildData(initialSignatureUrl)),
+            getContractGenerationData: () => of(buildData(initialSignatureUrl, contractTypeId)),
             saveWorkerSignature,
           },
         },
@@ -77,6 +77,12 @@ describe('ContractPrintComponent firma digital', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('img.worker-signature')).not.toBeNull();
     expect(printButtonOf(fixture)).toBeDefined();
+  });
+
+  it.each([2, 3])('renders a saved signature for contract type %s', async (contractTypeId) => {
+    const fixture = await setup('/uploads/contracts/7/firma_guardada.png', true, contractTypeId);
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('img.worker-signature')).not.toBeNull();
   });
 
   it('does not allow opening or saving a signature without edit permission', async () => {

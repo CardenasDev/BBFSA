@@ -1,0 +1,45 @@
+@if (panel) {
+  <section class="novelty-card">
+    <div class="card-heading">
+      <div>
+        <h2>Novedades</h2>
+        <p class="muted">Incapacidades, permisos, llamados de atención y suspensiones.</p>
+      </div>
+    </div>
+    <div class="metric-grid">
+      <article class="metric-block">
+        <span class="metric-label">Empleados activos</span>
+        <strong class="metric-value">{{ panel.resumen.total_empleados_activos }}</strong>
+        <small class="metric-subtitle">Total de empleados con estado activo</small>
+      </article>
+      <article class="metric-block">
+        <span class="metric-label">Novedades activas</span>
+        <strong class="metric-value">{{ panel.resumen.total_novedades_activas }}</strong>
+        <small class="metric-subtitle">REGISTRADA o VALIDADA</small>
+      </article>
+      <article class="metric-block">
+        <span class="metric-label">Registros con seguimiento</span>
+        <strong class="metric-value">{{ panel.resumen.total_incapacidades_con_seguimiento }}</strong>
+        <small class="metric-subtitle">Registros con seguimiento registrado</small>
+      </article>
+    </div>
+    <details class="accordion">
+      <summary>Empleados con novedades activas ({{ panel.empleados.length }})</summary>
+      <table>
+        <thead><tr><th>Empleado</th><th>Tipo</th><th>Periodo</th><th>Días restantes</th></tr></thead>
+        <tbody>
+          @for (row of panel.empleados; track row.id_empleado) {
+            <tr><td>{{ row.nombre_completo }}</td><td>{{ row.tipo_novedad }}</td><td>{{ periodo(row) }}</td><td>{{ row.dias_restantes ?? '—' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </details>
+    <div class="card-actions">
+      <a class="btn primary small" routerLink="/admin/novelties">Ver novedades</a>
+    </div>
+  </section>
+} @else {
+  <section class="novelty-card novelty-card--empty">
+    <p class="muted">No hay datos de novedades disponibles.</p>
+  </section>
+}

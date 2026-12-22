@@ -76,6 +76,7 @@ code { padding:.25rem .45rem; border-radius:6px; background:#edf3f0; color:var(-
 .panel,.stat-card { border:1px solid var(--line); border-radius:16px; background:white; box-shadow:0 8px 26px rgba(16,45,36,.035); }
 .panel { margin-bottom:1.25rem; padding:clamp(1rem,2.2vw,1.5rem); }
 .panel-heading { display:flex; justify-content:space-between; margin-bottom:1rem; }
+.card-actions { display:flex; justify-content:flex-end; margin-top:1rem; }
 .dotation-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1rem; }
 .dotation-card { margin-bottom:0; }
 .dotation-card.missing-required { border-color:#efc6c6; background:#fffafa; }

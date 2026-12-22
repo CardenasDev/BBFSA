@@ -3,9 +3,10 @@ import { Injectable,inject } from '@angular/core';
 import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api.models';
-import { DisabilityPayload,DisabilityTracking,DisabilityTrackingFilters,DisabilityTrackingPayload,Novelty,NoveltyDetail,NoveltyFilters,NoveltyPayload,NoveltyType } from '../models/novelty.models';
+import { DisabilityPayload,DisabilityTracking,DisabilityTrackingFilters,DisabilityTrackingPayload,Novelty,NoveltyDetail,NoveltyFilters,NoveltyPanel,NoveltyPayload,NoveltyType } from '../models/novelty.models';
 @Injectable({providedIn:'root'}) export class NoveltyService {
  private http=inject(HttpClient); private url=`${environment.apiUrl}/novelties`;
+ managementPanel(){return this.http.get<ApiResponse<NoveltyPanel>>(`${this.url}/panel`).pipe(map(r=>r.data));}
  types(includeInactive=false){return this.http.get<ApiResponse<NoveltyType[]>>(`${this.url}/types`,{params:{include_inactive:String(includeInactive)}}).pipe(map(r=>r.data));}
  list(f:NoveltyFilters={}){let p=new HttpParams();Object.entries(f).forEach(([k,v])=>{if(v!==null&&v!==undefined&&v!=='')p=p.set(k,String(v));});return this.http.get<ApiResponse<Novelty[]>>(this.url,{params:p}).pipe(map(r=>r.data));}
  get(id:number){return this.http.get<ApiResponse<NoveltyDetail>>(`${this.url}/${id}`).pipe(map(r=>r.data));}

@@ -26,3 +26,6 @@ export interface DisabilityTrackingPayload {
  last_payment_date?:string|null; tracking_status:DisabilityTrackingStatus; tracking_observations?:string|null;
 }
 export interface DisabilityTrackingFilters { employee_id?:number|null; responsible_entity_id?:number|null; tracking_status?:string; date_from?:string; date_to?:string; }
+export interface NoveltyPanelResumen { total_empleados_activos:number; total_novedades:number; total_novedades_activas:number; total_incapacidades_con_seguimiento:number; }
+export interface NoveltyPanelEmpleado { id_empleado:number; nombre_completo:string; codigo_tipo_novedad:string; tipo_novedad:string; total_novedades:number; fecha_inicio:string; fecha_fin?:string|null; dias_restantes?:number|null; }
+export interface NoveltyPanel { resumen:NoveltyPanelResumen; empleados:NoveltyPanelEmpleado[]; }

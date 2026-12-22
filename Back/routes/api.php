@@ -256,6 +256,7 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::post('/', [NoveltyController::class, 'store'])->middleware('permission:NOVEDADES_CREAR');
         Route::post('disabilities', [NoveltyController::class, 'storeDisability'])->middleware('permission:NOVEDADES_CREAR');
         Route::get('disabilities/tracking/export', [NoveltyController::class, 'exportDisabilityTracking'])->middleware('permission:NOVEDADES_VER');
+        Route::get('panel', [NoveltyController::class, 'managementPanel'])->middleware('permission:NOVEDADES_VER');
         Route::get('{id}', [NoveltyController::class, 'show'])->whereNumber('id')->middleware('permission:NOVEDADES_VER');
         Route::put('{id}', [NoveltyController::class, 'update'])->whereNumber('id')->middleware('permission:NOVEDADES_EDITAR');
         Route::put('{id}/disability', [NoveltyController::class, 'updateDisability'])->whereNumber('id')->middleware('permission:NOVEDADES_EDITAR');

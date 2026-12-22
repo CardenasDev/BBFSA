@@ -27,6 +27,7 @@ class NoveltyService
         return $this->repository->disabilityTracking($id) ?? [];
     }
     public function listDisabilityTracking(array $filters): array { return $this->repository->listDisabilityTracking($filters); }
+    public function managementPanel(): array { return $this->repository->managementPanel(); }
     public function saveDisabilityTracking(int $id,array $data,int $user,array $context): array
     {
         $before=$this->disabilityTracking($id);

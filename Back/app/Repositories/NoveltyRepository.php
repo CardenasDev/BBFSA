@@ -37,6 +37,41 @@ class NoveltyRepository extends StoredProcedureRepository
         ]);
     }
 
+    public function managementPanel(): array
+    {
+        $statement = DB::connection()->getPdo()->prepare('CALL SP_BBF_NOVEDAD_PANEL_GERENCIAL_OBTENER()');
+        $statement->execute();
+
+        $sets = [];
+        try {
+            do {
+                if ($statement->columnCount() > 0) {
+                    $sets[] = array_map(
+                        static fn (array $row) => array_change_key_case($row, CASE_LOWER),
+                        $statement->fetchAll(PDO::FETCH_ASSOC)
+                    );
+                }
+            } while ($statement->nextRowset());
+        } finally {
+            $statement->closeCursor();
+        }
+
+        $resumen = $sets[0][0] ?? null;
+        if (is_array($resumen)) {
+            $resumen = array_change_key_case($resumen, CASE_LOWER);
+            foreach (['total_empleados_activos', 'total_novedades', 'total_novedades_activas', 'total_incapacidades_con_seguimiento'] as $key) {
+                if (array_key_exists($key, $resumen) && $resumen[$key] !== null) {
+                    $resumen[$key] = (int) $resumen[$key];
+                }
+            }
+        }
+
+        return [
+            'resumen' => $resumen,
+            'empleados' => $sets[1] ?? [],
+        ];
+    }
+
     public function get(int $id): array
     {
         $statement = DB::connection()->getPdo()->prepare('CALL SP_BBF_NOVEDAD_OBTENER(?)');

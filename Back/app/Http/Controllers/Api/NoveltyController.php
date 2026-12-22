@@ -21,6 +21,7 @@ class NoveltyController extends ApiController
  public function __construct(private readonly NoveltyService $service) {}
  /** Catálogo de tipos de novedad. */ public function types(Request $r): JsonResponse { return $this->success($this->service->types($r->boolean('include_inactive')),'Tipos consultados correctamente.'); }
  /** Listado filtrable de novedades. */ public function index(ListNoveltiesRequest $r): JsonResponse { return $this->success($this->service->list($r->validated()),'Novedades consultadas correctamente.'); }
+ /** Panel gerencial: resumen global y empleados con novedades activas. */ public function managementPanel(): JsonResponse { return $this->success($this->service->managementPanel(),'Panel gerencial consultado correctamente.'); }
  /** Detalle con soportes e historial. */ public function show(int $id): JsonResponse { return $this->success($this->service->get($id),'Novedad consultada correctamente.'); }
  /** Registrar permiso, llamado o suspensión. */ public function store(SaveNoveltyRequest $r): JsonResponse { return $this->success($this->service->create($r->validated(),$this->actorId($r),$this->context($r)),'Novedad registrada correctamente.',201); }
  /** Registrar incapacidad. */ public function storeDisability(SaveDisabilityRequest $r): JsonResponse { return $this->success($this->service->createDisability($r->validated(),$this->actorId($r),$this->context($r)),'Incapacidad registrada correctamente.',201); }

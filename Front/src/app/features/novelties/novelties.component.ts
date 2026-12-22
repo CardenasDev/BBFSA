@@ -1,15 +1,18 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { Novelty, NoveltyFilters, NoveltyType } from '../../core/models/novelty.models';
 import { NoveltyService } from '../../core/services/novelty.service';
 import { AuthService } from '../../core/services/auth.service';
+import { OfflineNoveltyService } from '../../core/services/offline-novelty.service';
+import { ConnectivityStatusService } from '../../core/services/connectivity-status.service';
 import { apiErrorMessage } from '../../shared/api-error';
 import { FeedbackDialogComponent } from '../../shared/feedback-dialog.component';
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, FeedbackDialogComponent],
+  imports: [DatePipe, FormsModule, RouterLink, FeedbackDialogComponent],
   template: ` <section class="page-header">
       <div>
         <p class="eyebrow">Talento humano</p>
@@ -25,6 +28,37 @@ import { FeedbackDialogComponent } from '../../shared/feedback-dialog.component'
         }
       </div>
     </section>
+    @if (localSaved()) {
+      <p class="notice success" role="status">Registro guardado en este dispositivo y pendiente de sincronización.</p>
+    }
+    @if (offline.items().length > 0) {
+      <section class="panel">
+        <h2>Registros locales</h2>
+        <p class="muted">Estos registros todavía no aparecen en la tabla del servidor.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Tipo</th><th>Empleado</th><th>Capturado</th><th>Estado</th><th>Detalle</th><th>Acciones</th></tr>
+            </thead>
+            <tbody>
+              @for (item of offline.items(); track item.client_uuid) {
+                <tr>
+                  <td>{{ item.kind === 'DISABILITY' ? 'Incapacidad' : 'Novedad general' }}</td>
+                  <td>{{ localEmployee(item.payload.employee_id) }}</td>
+                  <td>{{ item.captured_at | date: 'short' }}</td>
+                  <td>{{ item.status }}</td>
+                  <td>{{ item.last_error || '—' }}</td>
+                  <td class="row-actions">
+                    <button class="btn small secondary" type="button" (click)="retry(item.client_uuid)">Reintentar</button>
+                    <button class="btn small ghost" type="button" (click)="discard(item.client_uuid)">Descartar</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
     <section class="panel">
       <form class="filters" (ngSubmit)="load()">
         <label
@@ -112,15 +146,34 @@ import { FeedbackDialogComponent } from '../../shared/feedback-dialog.component'
 export class NoveltiesComponent implements OnInit {
   auth = inject(AuthService);
   private api = inject(NoveltyService);
+  readonly offline = inject(OfflineNoveltyService);
+  private readonly connectivity = inject(ConnectivityStatusService);
   types = signal<NoveltyType[]>([]);
   items = signal<Novelty[]>([]);
+  localSaved = signal(false);
   loading = signal(false);
   exporting = signal(false);
   error = signal('');
   search = '';
   filters: NoveltyFilters = { type: '', status: '', date_from: '', date_to: '' };
   ngOnInit() {
-    this.api.types().subscribe((v) => this.types.set(v));
+    this.localSaved.set(typeof window !== 'undefined' && window.history.state?.localSaved === true);
+    this.offline.loadForCurrentUser();
+    void this.offline.sync().catch(() => undefined);
+    if (this.connectivity.online()) {
+      void Promise.all([
+        import('./novelty-form.component'),
+        import('./novelty-detail.component'),
+      ]).catch(() => {
+        this.error.set('No fue posible preparar los módulos de Novedades para uso offline.');
+      });
+      this.offline.refreshSnapshot().subscribe({
+        next: (snapshot) => this.types.set(snapshot.types),
+        error: () => this.types.set(this.offline.getSnapshot()?.types ?? []),
+      });
+    } else {
+      this.types.set(this.offline.getSnapshot()?.types ?? []);
+    }
     this.load();
   }
   visible() {
@@ -165,5 +218,23 @@ export class NoveltiesComponent implements OnInit {
     this.search = '';
     this.filters = { type: '', status: '', date_from: '', date_to: '' };
     this.load();
+  }
+  retry(clientUuid: string): void {
+    void this.offline.retry(clientUuid).catch(() => undefined);
+  }
+  discard(clientUuid: string): void {
+    if (!window.confirm('¿Descartar explícitamente este registro local?')) return;
+    try {
+      this.offline.discard(clientUuid);
+    } catch (e) {
+      this.error.set(apiErrorMessage(e, 'No fue posible descartar el registro local.'));
+    }
+  }
+  localEmployee(employeeId?: number): string {
+    if (employeeId == null) return 'Empleado sin identificar';
+    const employee = this.offline.getSnapshot()?.employees.find((candidate) => candidate.id_empleado === employeeId);
+    return employee
+      ? `${employee.nombre_completo} — ${employee.numero_documento}`
+      : `Empleado #${employeeId}`;
   }
 }

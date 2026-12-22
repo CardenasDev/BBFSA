@@ -1,12 +1,17 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin, finalize } from 'rxjs';
 import { Employee, SocialSecurityEntity } from '../../core/models/api.models';
-import { NoveltyType } from '../../core/models/novelty.models';
+import { DisabilityPayload, NoveltyPayload, NoveltyType } from '../../core/models/novelty.models';
+import { SnapshotEmployee } from '../../core/models/offline.models';
+import { AuthService } from '../../core/services/auth.service';
 import { NoveltyService } from '../../core/services/novelty.service';
 import { EmployeeService } from '../../core/services/employee.service';
 import { CatalogService } from '../../core/services/catalog.service';
+import { ConnectivityStatusService } from '../../core/services/connectivity-status.service';
+import { OfflineNoveltyService, generateUuid } from '../../core/services/offline-novelty.service';
 import { apiErrorMessage } from '../../shared/api-error';
 import { FeedbackDialogComponent } from '../../shared/feedback-dialog.component';
 @Component({
@@ -20,6 +25,14 @@ import { FeedbackDialogComponent } from '../../shared/feedback-dialog.component'
       </div>
       <a class="btn ghost" routerLink="/admin/novelties">Volver</a>
     </section>
+    @if (snapshotIsStale()) {
+      <p class="notice warning" role="status">
+        Los catálogos locales tienen más de 8 horas. Puedes registrar; el servidor validará los datos al sincronizar.
+      </p>
+    }
+    @if (localOnly()) {
+      <p class="notice info" role="status">Sin conexión: el registro se guardará en este dispositivo.</p>
+    }
     @if (error()) {
       <app-feedback-dialog type="error" [message]="error()" (closed)="error.set('')" />
     }
@@ -126,9 +139,14 @@ export class NoveltyFormComponent implements OnInit {
   private employeesApi = inject(EmployeeService);
   private catalogs = inject(CatalogService);
   private router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineNoveltyService);
+  private readonly connectivity = inject(ConnectivityStatusService);
   types = signal<NoveltyType[]>([]);
-  employees = signal<Employee[]>([]);
+  employees = signal<Array<Employee | SnapshotEmployee>>([]);
   eps = signal<SocialSecurityEntity[]>([]);
+  snapshotIsStale = signal(false);
+  readonly localOnly = computed(() => !this.connectivity.online());
   saving = signal(false);
   error = signal('');
   search = '';
@@ -152,12 +170,35 @@ export class NoveltyFormComponent implements OnInit {
         this.types.set(r.types);
         this.employees.set(r.employees.sort((a, b) => this.name(a).localeCompare(this.name(b))));
         this.eps.set(r.eps);
+        try {
+          this.offline.saveSnapshot(r);
+        } catch {
+          this.error.set('No fue posible guardar los catálogos offline en este dispositivo.');
+        }
       },
-      error: (e) => this.error.set(apiErrorMessage(e, 'No fue posible cargar el formulario.')),
+      error: (e) => {
+        if (this.connectivity.online() && !isNetworkError(e)) {
+          this.error.set(apiErrorMessage(e, 'No fue posible cargar el formulario.'));
+          return;
+        }
+        this.loadSnapshot();
+      },
     });
   }
-  name(e: Employee) {
-    return e.nombre_completo || `${e.nombres} ${e.apellidos}`;
+  private loadSnapshot(): void {
+    const snapshot = this.offline.getSnapshot();
+    if (!snapshot) {
+      this.error.set('No hay catálogos offline. Abre el módulo con internet para prepararlos.');
+      return;
+    }
+    this.types.set(snapshot.types);
+    this.employees.set(snapshot.employees);
+    this.eps.set(snapshot.eps);
+    this.snapshotIsStale.set(this.offline.isSnapshotStale(snapshot));
+    this.error.set('');
+  }
+  name(e: Employee | SnapshotEmployee) {
+    return e.nombre_completo || `${'nombres' in e ? e.nombres ?? '' : ''} ${'apellidos' in e ? e.apellidos ?? '' : ''}`.trim();
   }
   filtered() {
     const q = this.search.trim().toLowerCase();
@@ -177,11 +218,29 @@ export class NoveltyFormComponent implements OnInit {
       this.error.set('La incapacidad requiere fecha final.');
       return;
     }
+    if (!this.connectivity.online() && this.isDisability() && this.form.is_extension) {
+      this.error.set('No es posible registrar una prórroga de incapacidad sin conexión.');
+      return;
+    }
+    if (this.employees().length === 0 || this.types().length === 0) {
+      this.error.set('No hay catálogos offline. Abre el módulo con internet para prepararlos.');
+      return;
+    }
     this.saving.set(true);
     this.error.set('');
+    const payload = {
+      ...this.form,
+      client_uuid: generateUuid(),
+      captured_at: new Date().toISOString(),
+      device_id: this.offline.deviceId(),
+    } as NoveltyPayload & Partial<DisabilityPayload>;
+    if (!this.connectivity.online()) {
+      this.saveLocally(payload);
+      return;
+    }
     const request = this.isDisability()
-      ? this.api.createDisability(this.form)
-      : this.api.create(this.form);
+      ? this.api.createDisability(payload as DisabilityPayload)
+      : this.api.create(payload as NoveltyPayload);
     request
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
@@ -189,7 +248,30 @@ export class NoveltyFormComponent implements OnInit {
           this.router.navigate(['/admin/novelties', r.id_novedad], {
             state: { successMessage: 'Novedad registrada correctamente.' },
           }),
-        error: (e) => this.error.set(apiErrorMessage(e, 'No fue posible registrar la novedad.')),
+        error: (e) => {
+          if (isNetworkError(e)) {
+            this.saveLocally(payload);
+            return;
+          }
+          this.error.set(apiErrorMessage(e, 'No fue posible registrar la novedad.'));
+        },
       });
   }
+
+  private saveLocally(payload: NoveltyPayload & Partial<DisabilityPayload>): void {
+    try {
+      this.offline.enqueue(this.isDisability() ? 'DISABILITY' : 'GENERAL', payload, this.auth.getCurrentUser()?.id_usuario);
+      this.saving.set(false);
+      void this.router.navigate(['/admin/novelties'], {
+        state: { localSaved: true },
+      });
+    } catch (e) {
+      this.saving.set(false);
+      this.error.set(apiErrorMessage(e, 'No fue posible guardar el registro en este dispositivo.'));
+    }
+  }
+}
+
+function isNetworkError(error: unknown): boolean {
+  return error instanceof HttpErrorResponse ? error.status === 0 : false;
 }

@@ -5,7 +5,7 @@ export interface NoveltyEvidence { id_novedad_evidencia:number; tipo_evidencia:s
 export interface NoveltyHistory { id_novedad_historial:number; accion:string; estado_anterior?:string|null; estado_nuevo?:string|null; detalle?:string|null; nombre_usuario:string; created_at:string; }
 export interface NoveltyDetail { novelty:Novelty; evidence:NoveltyEvidence[]; history:NoveltyHistory[]; }
 export interface NoveltyFilters { employee_id?:number|null; type?:string; status?:string; date_from?:string; date_to?:string; }
-export interface NoveltyPayload { employee_id?:number; type?:string; start_date:string; end_date?:string|null; reason?:string|null; observations?:string|null; }
+export interface NoveltyPayload { employee_id?:number; type?:string; start_date:string; end_date?:string|null; reason?:string|null; observations?:string|null; client_uuid?:string; captured_at?:string; device_id?:string; }
 export interface DisabilityPayload extends NoveltyPayload { end_date:string; diagnosis?:string|null; cie10_code?:string|null; eps_id?:number|null; origin:string; certificate_number?:string|null; filing_number?:string|null; issuer?:string|null; is_extension?:boolean; source_disability_id?:number|null; filing_date?:string|null; }
 export type DisabilityTrackingStatus='PENDIENTE'|'EN_TRAMITE'|'CERRADO'|'CANCELADO';
 export interface DisabilityTracking {

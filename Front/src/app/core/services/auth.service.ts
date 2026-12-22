@@ -3,6 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SessionNotificationService } from './session-notification.service';
+import { ConnectivityStatusService } from './connectivity-status.service';
+import { offlineSnapshotKey } from '../models/offline.models';
 import {
   ApiResponse, AuthUser, ChangePasswordRequest, LoginResponse, MeResponse,
   Permission, Role, TokenResponse,
@@ -17,6 +19,7 @@ const KEYS = {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly sessionNotice = inject(SessionNotificationService);
+  private readonly connectivityStatus = inject(ConnectivityStatusService);
   private readonly userState = signal<AuthUser | null>(this.read<AuthUser>(KEYS.user));
   private readonly roleState = signal<Role[]>(this.read<Role[]>(KEYS.roles) ?? []);
   private readonly permissionState = signal<Permission[]>(this.read<Permission[]>(KEYS.permissions) ?? []);
@@ -66,7 +69,19 @@ export class AuthService {
   getRefreshToken(): string | null { return localStorage.getItem(KEYS.refresh); }
 
   clearSession(): void {
+    // Purga solo el snapshot del usuario saliente; su outbox se conserva
+    // para reanudar la sincronización tras un nuevo login de ese usuario.
+    const outgoingUserId = this.userState()?.id_usuario ?? this.read<AuthUser>(KEYS.user)?.id_usuario;
     Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
+    if (outgoingUserId != null) localStorage.removeItem(offlineSnapshotKey(outgoingUserId));
+    this.connectivityStatus.setSyncState({
+      kind: 'idle',
+      pending: 0,
+      conflicts: 0,
+      synced: 0,
+      total: 0,
+      message: null,
+    });
     this.userState.set(null); this.roleState.set([]); this.permissionState.set([]);
   }
 

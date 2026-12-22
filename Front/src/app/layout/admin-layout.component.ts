@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { finalize } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
+import { OfflineNoveltyService } from '../core/services/offline-novelty.service';
 import { APP_VERSION_LABEL } from '../core/config/app-version';
 
 interface MenuItem {
@@ -98,6 +99,7 @@ interface MenuItem {
 export class AdminLayoutComponent {
   readonly appVersion = APP_VERSION_LABEL;
   readonly auth = inject(AuthService);
+  private readonly offline = inject(OfflineNoveltyService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   readonly menuOpen = signal(false);
@@ -312,6 +314,9 @@ export class AdminLayoutComponent {
   ];
 
   constructor() {
+    // Reanuda la cola local del usuario tras login/recarga si hay red.
+    this.offline.loadForCurrentUser();
+    void this.offline.sync();
     this.updateOpenMenuFromUrl(this.router.url);
     this.router.events
       .pipe(
@@ -397,6 +402,15 @@ export class AdminLayoutComponent {
   }
 
   logout(): void {
+    const pending = this.offline.pendingCount();
+    if (
+      pending > 0 &&
+      !window.confirm(
+        `Tienes ${pending} registro(s) local(es) sin sincronizar. Se conservarán en este dispositivo y se sincronizarán al iniciar sesión con tu usuario. ¿Cerrar sesión igualmente?`,
+      )
+    ) {
+      return;
+    }
     this.loggingOut.set(true);
     this.auth
       .logout()

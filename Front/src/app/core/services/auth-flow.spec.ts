@@ -7,6 +7,7 @@ import { LoginResponse } from '../models/api.models';
 import { authInterceptor } from '../interceptors/auth.interceptor';
 import { passwordChangeGuard } from '../guards/auth.guards';
 import { AuthService } from './auth.service';
+import { ConnectivityStatusService } from './connectivity-status.service';
 import { RoleService } from './catalog.service';
 import { UserService } from './user.service';
 
@@ -127,5 +128,31 @@ describe('flujo de autenticación', () => {
     });
     expect(auth.getCurrentUser()?.requiere_cambio_password).toBe(false);
     expect(TestBed.runInInjectionContext(() => passwordChangeGuard(dashboardRoute, state))).toBe(true);
+  });
+
+  it('purges the outgoing snapshot on logout while retaining that user’s outbox', () => {
+    auth.login(loginData.usuario.correo, 'clave-no-persistida').subscribe();
+    http.expectOne(`${environment.apiUrl}/auth/login`).flush({
+      success: true,
+      message: 'OK',
+      data: loginData,
+    });
+    localStorage.setItem('bbf.offline.snapshot.v1.1', '{"generated_at":"old"}');
+    localStorage.setItem('bbf.offline.outbox.v1.1', '[{"client_uuid":"pending"}]');
+    const connectivity = TestBed.inject(ConnectivityStatusService);
+    connectivity.setSyncState({
+      kind: 'pending',
+      pending: 1,
+      conflicts: 0,
+      synced: 0,
+      total: 1,
+      message: null,
+    });
+
+    auth.clearSession();
+
+    expect(localStorage.getItem('bbf.offline.snapshot.v1.1')).toBeNull();
+    expect(localStorage.getItem('bbf.offline.outbox.v1.1')).toBe('[{"client_uuid":"pending"}]');
+    expect(connectivity.syncState()).toMatchObject({ kind: 'idle', pending: 0, conflicts: 0 });
   });
 });

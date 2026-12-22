@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PDO;
 
@@ -9,7 +10,7 @@ class NoveltyRepository extends StoredProcedureRepository
 {
     public function types(bool $includeInactive = false): array { return $this->call('SP_BBF_NOVEDADES_TIPOS_LISTAR', [$includeInactive ? 1 : 0]); }
     public function list(array $f): array { return $this->call('SP_BBF_NOVEDADES_LISTAR', [$f['employee_id'] ?? null, $f['type'] ?? null, $f['status'] ?? null, $f['date_from'] ?? null, $f['date_to'] ?? null]); }
-    public function create(array $d, int $user): ?array { return $this->first('SP_BBF_NOVEDAD_CREAR', [$d['employee_id'], $d['type'], $d['start_date'], $d['end_date'] ?? null, $d['reason'] ?? null, $d['observations'] ?? null, $user]); }
+    public function create(array $d, int $user): ?array { return $this->first('SP_BBF_NOVEDAD_CREAR', [$d['employee_id'], $d['type'], $d['start_date'], $d['end_date'] ?? null, $d['reason'] ?? null, $d['observations'] ?? null, $user, ...$this->syncParameters($d)]); }
     public function createDisability(array $d, int $user): ?array { return $this->first('SP_BBF_INCAPACIDAD_CREAR', $this->disabilityParameters($d, $user)); }
     public function update(int $id, array $d, int $user): ?array { return $this->first('SP_BBF_NOVEDAD_ACTUALIZAR', [$id, $d['start_date'], $d['end_date'] ?? null, $d['reason'] ?? null, $d['observations'] ?? null, $user]); }
     public function updateDisability(int $id, array $d, int $user): ?array { return $this->first('SP_BBF_INCAPACIDAD_ACTUALIZAR', [$id, ...$this->disabilityParameters($d, $user, false)]); }
@@ -84,7 +85,29 @@ class NoveltyRepository extends StoredProcedureRepository
     private function disabilityParameters(array $d, int $user, bool $withEmployee = true): array
     {
         $p = [$d['employee_id'] ?? null, $d['start_date'], $d['end_date'], $d['diagnosis'] ?? null, $d['cie10_code'] ?? null, $d['eps_id'] ?? null, $d['origin'] ?? 'ENFERMEDAD_GENERAL', $d['certificate_number'] ?? null, $d['filing_number'] ?? null, $d['issuer'] ?? null, !empty($d['is_extension']) ? 1 : 0, $d['source_disability_id'] ?? null, $d['filing_date'] ?? null, $d['observations'] ?? null, $user];
+        // Los parámetros sync solo aplican a la creación (SP_BBF_INCAPACIDAD_CREAR);
+        // la actualización (SP_BBF_INCAPACIDAD_ACTUALIZAR) conserva su firma de 15.
+        if ($withEmployee) $p = [...$p, ...$this->syncParameters($d)];
         if (!$withEmployee) array_shift($p);
         return $p;
+    }
+
+    private function syncParameters(array $d): array
+    {
+        $clientUuid = $d['client_uuid'] ?? null;
+        if (is_string($clientUuid)) $clientUuid = trim($clientUuid) !== '' ? trim($clientUuid) : null;
+
+        $deviceId = $d['device_id'] ?? null;
+        if (is_string($deviceId)) $deviceId = trim($deviceId) !== '' ? trim($deviceId) : null;
+
+        $capturedAt = $d['captured_at'] ?? null;
+        if (is_string($capturedAt) && trim($capturedAt) === '') $capturedAt = null;
+        if ($capturedAt instanceof \DateTimeInterface) {
+            $capturedAt = \DateTimeImmutable::createFromInterface($capturedAt)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        } elseif ($capturedAt !== null) {
+            $capturedAt = Carbon::parse((string) $capturedAt)->utc()->format('Y-m-d H:i:s');
+        }
+
+        return [$clientUuid, $capturedAt, $deviceId];
     }
 }

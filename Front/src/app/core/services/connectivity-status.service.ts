@@ -20,6 +20,8 @@ export class ConnectivityStatusService {
     message: null,
   });
   private readonly collapsedState = signal(false);
+  /** Estado por módulo con outbox (novedades, evaluaciones) para no sobrescribirse entre sí. */
+  private readonly moduleStates = signal<Record<string, SyncUiState>>({});
 
   readonly online = this.onlineState.asReadonly();
   readonly syncState = this.syncStateInternal.asReadonly();
@@ -84,16 +86,42 @@ export class ConnectivityStatusService {
   /**
    * Publica el progreso de la outbox. Un cambio mayor (terminada/pausada/conflicto)
    * re-expande la pill una sola vez si el usuario la había colapsado.
+   * Compatibilidad: la outbox de Novedades sigue usando esta firma (módulo 'novedades').
    */
   setSyncState(next: SyncUiState): void {
+    this.setModuleState('novedades', next);
+  }
+
+  /** Publica el progreso de un módulo y agrega los contadores de todas las outboxes. */
+  setModuleState(source: string, next: SyncUiState): void {
+    this.moduleStates.update((current) => ({ ...current, [source]: next }));
+
+    const states = Object.values(this.moduleStates());
+    const aggregate: SyncUiState = {
+      kind: 'idle',
+      pending: states.reduce((sum, s) => sum + s.pending, 0),
+      conflicts: states.reduce((sum, s) => sum + s.conflicts, 0),
+      synced: states.reduce((sum, s) => sum + s.synced, 0),
+      total: states.reduce((sum, s) => sum + s.total, 0),
+      message: states.find((s) => s.message)?.message ?? null,
+    };
+    const priority: SyncUiKind[] = ['syncing', 'paused', 'conflict', 'completed', 'pending'];
+    aggregate.kind = priority.find((kind) => states.some((s) => s.kind === kind)) ?? 'idle';
+
     const previous = this.syncStateInternal();
-    this.syncStateInternal.set(next);
-    if (MAJOR_KINDS.includes(next.kind) && previous.kind !== next.kind && this.collapsedState()) {
+    this.syncStateInternal.set(aggregate);
+    if (MAJOR_KINDS.includes(aggregate.kind) && previous.kind !== aggregate.kind && this.collapsedState()) {
       this.collapsedState.set(false);
     }
-    if (next.kind === 'idle' && next.pending === 0 && next.conflicts === 0) {
+    if (aggregate.kind === 'idle' && aggregate.pending === 0 && aggregate.conflicts === 0) {
       this.collapsedState.set(false);
     }
+  }
+
+  /** Limpia el estado acumulado (útil al cerrar sesión o cambiar de usuario). */
+  resetModules(): void {
+    this.moduleStates.set({});
+    this.syncStateInternal.set({ kind: 'idle', pending: 0, conflicts: 0, synced: 0, total: 0, message: null });
   }
 
   collapse(): void {

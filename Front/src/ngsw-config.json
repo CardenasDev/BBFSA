@@ -11,8 +11,8 @@
     },
     {
       "name": "lazy-js",
-      "installMode": "lazy",
-      "updateMode": "lazy",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
       "resources": {
         "files": ["/**/*.js"]
       }

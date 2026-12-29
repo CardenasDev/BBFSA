@@ -1,4 +1,11 @@
-import { SocialSecurityEntity } from './api.models';
+import { Employee, SocialSecurityEntity } from './api.models';
+import {
+  DashboardLatestEvaluation,
+  EvaluationDetail,
+  EvaluationLabor,
+  EvaluationList,
+  EvaluationManagementPanel,
+} from './evaluation.models';
 import { DisabilityPayload, NoveltyPayload, NoveltyType } from './novelty.models';
 
 /** Empleado recortado para el snapshot offline del formulario de novedades. */
@@ -44,6 +51,52 @@ export function offlineSnapshotKey(userId: number): string {
 
 export function offlineOutboxKey(userId: number): string {
   return `bbf.offline.outbox.v1.${userId}`;
+}
+
+// ---------- Evaluaciones offline ----------
+
+export type EvaluationOutboxKind =
+  | 'EVAL_CREATE'
+  | 'EVAL_ADD_EMPLOYEE'
+  | 'EVAL_ADD_ALL'
+  | 'EVAL_REMOVE_EMPLOYEE'
+  | 'EVAL_SAVE_SCORES'
+  | 'EVAL_DELETE';
+
+/** Mutación de evaluación capturada sin conexión; se reintenta FIFO al recuperar red. */
+export interface EvaluationOutboxItem {
+  client_uuid: string;
+  kind: EvaluationOutboxKind;
+  evaluation_id: number;
+  payload: Record<string, unknown>;
+  captured_at: string;
+  status: OutboxItemStatus;
+  attempts: number;
+  last_error: string | null;
+}
+
+/** Snapshot local de evaluaciones, detalle, labores y panel para operar offline. */
+export interface EvaluationOfflineCache {
+  generated_at: string;
+  list: EvaluationList[];
+  details: Record<string, EvaluationDetail>;
+  labors: EvaluationLabor[];
+  availableEmployees: Record<string, Employee[]>;
+  panels: Record<string, EvaluationManagementPanel>;
+  latest: DashboardLatestEvaluation | null;
+}
+
+export function offlineEvalOutboxKey(userId: number): string {
+  return `bbf.offline.eval.outbox.v1.${userId}`;
+}
+
+export function offlineEvalCacheKey(userId: number): string {
+  return `bbf.offline.eval.cache.v1.${userId}`;
+}
+
+/** Los IDs negativos son evaluaciones creadas localmente y aún no confirmadas por el servidor. */
+export function isTempEvaluationId(id: number): boolean {
+  return Number(id) < 0;
 }
 
 export type SyncUiKind = 'idle' | 'pending' | 'syncing' | 'completed' | 'paused' | 'conflict';

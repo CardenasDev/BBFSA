@@ -1,0 +1,286 @@
+-- ============================================================
+-- BBF SisAdmin - Verificacion de DATA para QA (cWeb)
+-- Ejecutar DESPUES de BD\deltas_qa_sobre_261226.sql
+-- Solo SELECT (no modifica datos).
+-- ============================================================
+
+USE `cWeb`;
+
+-- ------------------------------------------------------------
+-- A. ACCESO, ROLES Y PERMISOS
+-- ------------------------------------------------------------
+
+-- A1. Usuarios activos y sus roles
+--     Esperado: al menos 1 usuario ADMIN con rol SUPER_ADMIN
+--     (en el export de QA: 'AD' / AD@Email.com).
+SELECT u.ID_USUARIO, u.NOMBRE_USUARIO, u.CORREO, u.TIPO_USUARIO,
+       u.TIPO_AUTENTICACION, u.ESTADO,
+       (SELECT GROUP_CONCAT(r.NOMBRE ORDER BY r.NOMBRE SEPARATOR ', ')
+          FROM bbf_usuario_roles ur
+          JOIN bbf_roles r ON r.ID_ROL = ur.ID_ROL
+         WHERE ur.ID_USUARIO = u.ID_USUARIO
+           AND r.ACTIVO = 1 AND r.ELIMINADO = 0) AS roles
+FROM bbf_usuarios u
+WHERE u.ESTADO = 'ACTIVO'
+ORDER BY u.TIPO_USUARIO, u.ID_USUARIO;
+
+-- A2. Permisos exigidos por las rutas de Back/routes/api.php que NO existen
+--     o estan inactivos en bbf_permisos. Esperado: 0 filas.
+SELECT req.CODIGO,
+       CASE WHEN p.ID_PERMISO IS NULL THEN 'AUSENTE' ELSE 'INACTIVO' END AS problema
+FROM (
+    SELECT 'ARCHIVOS_LIMPIEZA_ELIMINAR' AS CODIGO UNION ALL
+    SELECT 'ARCHIVOS_LIMPIEZA_VER' UNION ALL
+    SELECT 'ASPIRANTES_APROBAR_CONTRATACION' UNION ALL
+    SELECT 'ASPIRANTES_CAMBIAR_ESTADO' UNION ALL
+    SELECT 'ASPIRANTES_CONVERTIR_EMPLEADO' UNION ALL
+    SELECT 'ASPIRANTES_CREAR' UNION ALL
+    SELECT 'ASPIRANTES_DOCUMENTOS_SUBIR' UNION ALL
+    SELECT 'ASPIRANTES_DOCUMENTOS_VER' UNION ALL
+    SELECT 'ASPIRANTES_EDITAR' UNION ALL
+    SELECT 'ASPIRANTES_VER' UNION ALL
+    SELECT 'CAPACITACIONES_ADMINISTRAR' UNION ALL
+    SELECT 'CAPACITACIONES_COMPROMISOS' UNION ALL
+    SELECT 'CAPACITACIONES_CONFIRMAR' UNION ALL
+    SELECT 'CAPACITACIONES_EVALUAR' UNION ALL
+    SELECT 'CAPACITACIONES_IMPORTAR' UNION ALL
+    SELECT 'CAPACITACIONES_MIS_REGISTROS_VER' UNION ALL
+    SELECT 'CAPACITACIONES_VER' UNION ALL
+    SELECT 'CONTRATACION_ALERTAS_VER' UNION ALL
+    SELECT 'CONTRATACION_CREAR' UNION ALL
+    SELECT 'CONTRATACION_DOCUMENTOS_ELIMINAR' UNION ALL
+    SELECT 'CONTRATACION_DOCUMENTOS_SUBIR' UNION ALL
+    SELECT 'CONTRATACION_DOCUMENTOS_VER' UNION ALL
+    SELECT 'CONTRATACION_EDITAR' UNION ALL
+    SELECT 'CONTRATACION_ELIMINAR' UNION ALL
+    SELECT 'CONTRATACION_EXAMENES_CREAR' UNION ALL
+    SELECT 'CONTRATACION_EXAMENES_EDITAR' UNION ALL
+    SELECT 'CONTRATACION_EXAMENES_ELIMINAR' UNION ALL
+    SELECT 'CONTRATACION_EXAMENES_VER' UNION ALL
+    SELECT 'CONTRATACION_HISTORIAL_VER' UNION ALL
+    SELECT 'CONTRATACION_SEGURIDAD_SOCIAL_EDITAR' UNION ALL
+    SELECT 'CONTRATACION_SEGURIDAD_SOCIAL_VER' UNION ALL
+    SELECT 'CONTRATACION_VER' UNION ALL
+    SELECT 'DASHBOARD_EVALUACION_ULTIMA_VER' UNION ALL
+    SELECT 'DASHBOARD_NOVEDADES_VER' UNION ALL
+    SELECT 'DEVOLUCIONES_ANULAR' UNION ALL
+    SELECT 'DEVOLUCIONES_CONFIRMAR' UNION ALL
+    SELECT 'DEVOLUCIONES_CREAR' UNION ALL
+    SELECT 'DEVOLUCIONES_VER' UNION ALL
+    SELECT 'DOMINIOS_CREAR' UNION ALL
+    SELECT 'DOMINIOS_EDITAR' UNION ALL
+    SELECT 'DOMINIOS_LISTAR' UNION ALL
+    SELECT 'DOTACIONES_ADMIN_VER' UNION ALL
+    SELECT 'DOTACIONES_CATALOGOS_VER' UNION ALL
+    SELECT 'DOTACIONES_EMPLEADO_VER' UNION ALL
+    SELECT 'DOTACIONES_ENTREGAS_CREAR' UNION ALL
+    SELECT 'DOTACIONES_ENTREGAS_ELIMINAR' UNION ALL
+    SELECT 'DOTACIONES_ENTREGAS_VER' UNION ALL
+    SELECT 'DOTACIONES_MIS_ENTREGAS_CONFIRMAR' UNION ALL
+    SELECT 'DOTACIONES_MIS_ENTREGAS_VER' UNION ALL
+    SELECT 'DOTACIONES_MIS_TALLAS_EDITAR' UNION ALL
+    SELECT 'DOTACIONES_MIS_TALLAS_VER' UNION ALL
+    SELECT 'EMPLEADOS_CAMBIAR_ESTADO' UNION ALL
+    SELECT 'EMPLEADOS_CREAR' UNION ALL
+    SELECT 'EMPLEADOS_EDITAR' UNION ALL
+    SELECT 'EMPLEADOS_ELIMINAR' UNION ALL
+    SELECT 'EMPLEADOS_KPI_EXPORTAR' UNION ALL
+    SELECT 'EMPLEADOS_KPI_VER' UNION ALL
+    SELECT 'EMPLEADOS_LISTAR' UNION ALL
+    SELECT 'EMPLEADOS_VER' UNION ALL
+    SELECT 'EVALUACIONES_CREAR' UNION ALL
+    SELECT 'EVALUACIONES_EDITAR' UNION ALL
+    SELECT 'EVALUACIONES_VER' UNION ALL
+    SELECT 'HERRAMIENTAS_CONFIRMAR' UNION ALL
+    SELECT 'HERRAMIENTAS_CREAR' UNION ALL
+    SELECT 'HERRAMIENTAS_EDITAR' UNION ALL
+    SELECT 'HERRAMIENTAS_ELIMINAR' UNION ALL
+    SELECT 'HERRAMIENTAS_ENTREGAR' UNION ALL
+    SELECT 'HERRAMIENTAS_LISTAR' UNION ALL
+    SELECT 'HERRAMIENTAS_MIS_ENTREGAS_VER' UNION ALL
+    SELECT 'NOTIFICACIONES_GESTIONAR' UNION ALL
+    SELECT 'NOTIFICACIONES_VER' UNION ALL
+    SELECT 'NOVEDADES_CAMBIAR_ESTADO' UNION ALL
+    SELECT 'NOVEDADES_CREAR' UNION ALL
+    SELECT 'NOVEDADES_EDITAR' UNION ALL
+    SELECT 'NOVEDADES_SOPORTES' UNION ALL
+    SELECT 'NOVEDADES_VER' UNION ALL
+    SELECT 'PARAMETROS_ADMINISTRAR' UNION ALL
+    SELECT 'PARAMETROS_VER' UNION ALL
+    SELECT 'PERMISOS_LISTAR' UNION ALL
+    SELECT 'RETIROS_CANCELAR' UNION ALL
+    SELECT 'RETIROS_CERTIFICADO_GENERAR' UNION ALL
+    SELECT 'RETIROS_CREAR' UNION ALL
+    SELECT 'RETIROS_DOCUMENTOS' UNION ALL
+    SELECT 'RETIROS_EDITAR' UNION ALL
+    SELECT 'RETIROS_ENTREVISTA' UNION ALL
+    SELECT 'RETIROS_FINALIZAR' UNION ALL
+    SELECT 'RETIROS_VER' UNION ALL
+    SELECT 'ROLES_CREAR' UNION ALL
+    SELECT 'ROLES_EDITAR' UNION ALL
+    SELECT 'ROLES_LISTAR' UNION ALL
+    SELECT 'USUARIOS_ASIGNAR_ROL' UNION ALL
+    SELECT 'USUARIOS_CAMBIAR_ESTADO' UNION ALL
+    SELECT 'USUARIOS_CREAR' UNION ALL
+    SELECT 'USUARIOS_EDITAR' UNION ALL
+    SELECT 'USUARIOS_LISTAR' UNION ALL
+    SELECT 'USUARIOS_QUITAR_ROL' UNION ALL
+    SELECT 'USUARIOS_VER' UNION ALL
+    SELECT 'USUARIOS_VER_PERMISOS' UNION ALL
+    SELECT 'USUARIOS_VER_ROLES'
+) req
+LEFT JOIN bbf_permisos p ON p.CODIGO = req.CODIGO
+WHERE p.ID_PERMISO IS NULL OR p.ACTIVO = 0
+ORDER BY req.CODIGO;
+
+-- A3. Permisos nuevos de dashboard y su asignacion a roles administrativos
+--     Esperado: 1 fila por codigo con roles_asignados >= 1.
+SELECT p.CODIGO, p.ACTIVO,
+       (SELECT GROUP_CONCAT(r.NOMBRE ORDER BY r.NOMBRE SEPARATOR ', ')
+          FROM bbf_rol_permisos rp JOIN bbf_roles r ON r.ID_ROL = rp.ID_ROL
+         WHERE rp.ID_PERMISO = p.ID_PERMISO AND r.ACTIVO = 1 AND r.ELIMINADO = 0) AS roles_asignados
+FROM bbf_permisos p
+WHERE p.CODIGO IN ('DASHBOARD_NOVEDADES_VER', 'DASHBOARD_EVALUACION_ULTIMA_VER', 'EMPLEADOS_KPI_VER')
+ORDER BY p.CODIGO;
+
+-- A4. Dominios corporativos autorizados (para usuarios DOMINIO_EMPRESA)
+--     Esperado: al menos 1 dominio activo y 0 usuarios con dominio no autorizado.
+SELECT 'Dominios activos' AS chequeo, COUNT(*) AS valor
+FROM bbf_dominios_autorizados WHERE ACTIVO = 1
+UNION ALL
+SELECT 'Usuarios DOMINIO_EMPRESA con dominio NO autorizado', COUNT(*)
+FROM bbf_usuarios u
+WHERE u.TIPO_AUTENTICACION = 'DOMINIO_EMPRESA'
+  AND u.ESTADO = 'ACTIVO'
+  AND NOT EXISTS (
+      SELECT 1 FROM bbf_dominios_autorizados d
+       WHERE d.ACTIVO = 1
+         AND LOWER(u.CORREO) LIKE CONCAT('%@', LOWER(d.DOMINIO))
+  );
+
+-- ------------------------------------------------------------
+-- B. CATALOGOS REQUERIDOS POR LA APLICACION
+-- ------------------------------------------------------------
+
+-- B1. Conteo de catalogos (esperado: todos > 0)
+SELECT 'bbf_roles' AS tabla, COUNT(*) AS filas FROM bbf_roles WHERE ACTIVO = 1 AND ELIMINADO = 0
+UNION ALL SELECT 'bbf_areas', COUNT(*) FROM bbf_areas WHERE ACTIVO = 1
+UNION ALL SELECT 'bbf_cargos', COUNT(*) FROM bbf_cargos WHERE ACTIVO = 1
+UNION ALL SELECT 'bbf_departamentos', COUNT(*) FROM bbf_departamentos
+UNION ALL SELECT 'bbf_municipios', COUNT(*) FROM bbf_municipios
+UNION ALL SELECT 'bbf_tipos_documento', COUNT(*) FROM bbf_tipos_documento
+UNION ALL SELECT 'bbf_tipos_contrato', COUNT(*) FROM bbf_tipos_contrato
+UNION ALL SELECT 'bbf_tipos_novedad', COUNT(*) FROM bbf_tipos_novedad
+UNION ALL SELECT 'bbf_tipos_examen_medico', COUNT(*) FROM bbf_tipos_examen_medico
+UNION ALL SELECT 'bbf_tipos_documento_laboral', COUNT(*) FROM bbf_tipos_documento_laboral
+UNION ALL SELECT 'bbf_entidades_seguridad_social', COUNT(*) FROM bbf_entidades_seguridad_social
+UNION ALL SELECT 'bbf_motivos_retiro', COUNT(*) FROM bbf_motivos_retiro
+UNION ALL SELECT 'bbf_tipos_dotacion', COUNT(*) FROM bbf_tipos_dotacion
+UNION ALL SELECT 'bbf_tallas_dotacion', COUNT(*) FROM bbf_tallas_dotacion
+UNION ALL SELECT 'bbf_tipos_notificacion', COUNT(*) FROM bbf_tipos_notificacion
+UNION ALL SELECT 'bbf_contrato_plantillas', COUNT(*) FROM bbf_contrato_plantillas WHERE ACTIVO = 1 AND ELIMINADO = 0
+UNION ALL SELECT 'bbf_parametros_sistema (vigentes)', COUNT(*) FROM bbf_parametros_sistema
+  WHERE ACTIVO = 1 AND VIGENCIA_DESDE <= CURDATE() AND (VIGENCIA_HASTA IS NULL OR VIGENCIA_HASTA >= CURDATE());
+
+-- B2. Catalogo de 10 labores de evaluacion (seed del unificado 10/11)
+--     Esperado: 10 labores activas, REPORTE_FITO = 'Manejo de Camas',
+--     y 0 filas duplicadas con nombre legacy 'Reporte Fito'.
+SELECT CODIGO, NOMBRE, ACTIVO
+FROM bbf_evaluacion_labores
+ORDER BY ORDEN, CODIGO;
+
+SELECT 'Labores activas' AS chequeo, COUNT(*) AS valor FROM bbf_evaluacion_labores WHERE ACTIVO = 1
+UNION ALL
+SELECT 'Nombres legacy Reporte Fito', COUNT(*) FROM bbf_evaluacion_labores
+ WHERE LOWER(NOMBRE) LIKE '%reporte%fito%' OR LOWER(NOMBRE) LIKE '%fitosanitario%';
+
+-- B3. Plantillas de contrato y parametro salarial vigente
+--     Esperado: plantillas con CONFIG_CAMPOS_JSON y VALORES_DEFAULT_JSON,
+--     y SALARIO_MINIMO vigente.
+SELECT ID_PLANTILLA_CONTRATO, CODIGO_FORMATO, NOMBRE_PLANTILLA,
+       CONFIG_CAMPOS_JSON IS NOT NULL AS tiene_config,
+       VALORES_DEFAULT_JSON IS NOT NULL AS tiene_defaults
+FROM bbf_contrato_plantillas
+WHERE ACTIVO = 1 AND ELIMINADO = 0;
+
+SELECT CODIGO, VALOR, VIGENCIA_DESDE, VIGENCIA_HASTA, ACTIVO
+FROM bbf_parametros_sistema
+WHERE CODIGO = 'SALARIO_MINIMO';
+
+-- ------------------------------------------------------------
+-- C. DATOS OPERATIVOS PARA PRUEBAS DE QA
+-- ------------------------------------------------------------
+
+-- C1. Volumen minimo de datos operativos
+--     Esperado: empleados activos > 0, usuarios vinculados a empleado > 0,
+--     tipos de novedad incluyendo ES_INCAPACIDAD = 1.
+SELECT 'Empleados activos' AS chequeo, COUNT(*) AS valor FROM bbf_empleados
+ WHERE ESTADO_EMPLEADO = 'ACTIVO' AND ELIMINADO = 0
+UNION ALL
+SELECT 'Usuarios activos con ID_EMPLEADO', COUNT(*) FROM bbf_usuarios
+ WHERE ESTADO = 'ACTIVO' AND ID_EMPLEADO IS NOT NULL
+UNION ALL
+SELECT 'Tipos de novedad activos', COUNT(*) FROM bbf_tipos_novedad WHERE ACTIVO = 1
+UNION ALL
+SELECT 'Tipos de novedad incapacidad', COUNT(*) FROM bbf_tipos_novedad WHERE ACTIVO = 1 AND ES_INCAPACIDAD = 1
+UNION ALL
+SELECT 'Contratos activos', COUNT(*) FROM bbf_empleado_contratos WHERE ESTADO_CONTRATO = 'ACTIVO'
+UNION ALL
+SELECT 'Evaluaciones en BORRADOR', COUNT(*) FROM bbf_evaluaciones WHERE ESTADO = 'BORRADOR' AND ELIMINADO = 0
+UNION ALL
+SELECT 'Novedades registradas', COUNT(*) FROM bbf_novedades_empleado WHERE ESTADO IN ('REGISTRADA','VALIDADA')
+UNION ALL
+SELECT 'Incapacidades en seguimiento', COUNT(*) FROM bbf_incapacidades
+UNION ALL
+SELECT 'Retiros de empleado', COUNT(*) FROM bbf_retiros_empleado
+UNION ALL
+SELECT 'Sesiones activas (no expiradas)', COUNT(*) FROM bbf_usuario_sesiones
+ WHERE FECHA_EXPIRACION > NOW();
+
+-- C2. Integridad de las columnas nuevas (post-deltas)
+--     Esperado: 0 filas en los 3 primeros chequeos.
+SELECT 'MOVIL_OFFLINE sin CLIENT_UUID' AS chequeo, COUNT(*) AS valor
+FROM bbf_novedades_empleado
+WHERE ORIGEN_REGISTRO = 'MOVIL_OFFLINE' AND CLIENT_UUID IS NULL
+UNION ALL
+SELECT 'WEB con CLIENT_UUID', COUNT(*) FROM bbf_novedades_empleado
+WHERE ORIGEN_REGISTRO = 'WEB' AND CLIENT_UUID IS NOT NULL
+UNION ALL
+SELECT 'CLIENT_UUID duplicados', COUNT(*) FROM (
+    SELECT CLIENT_UUID FROM bbf_novedades_empleado
+    WHERE CLIENT_UUID IS NOT NULL GROUP BY CLIENT_UUID HAVING COUNT(*) > 1
+) d
+UNION ALL
+SELECT 'Contratos con FIRMA_TRABAJADOR_URL', COUNT(*) FROM bbf_empleado_contratos
+WHERE FIRMA_TRABAJADOR_URL IS NOT NULL AND FIRMA_TRABAJADOR_URL <> '';
+
+-- ------------------------------------------------------------
+-- D. CONSISTENCIA REFERENCIAL (esperado: 0 en todos)
+-- ------------------------------------------------------------
+SELECT 'Usuarios con ID_EMPLEADO inexistente' AS chequeo, COUNT(*) AS valor
+FROM bbf_usuarios u LEFT JOIN bbf_empleados e ON e.ID_EMPLEADO = u.ID_EMPLEADO
+WHERE u.ID_EMPLEADO IS NOT NULL AND e.ID_EMPLEADO IS NULL
+UNION ALL
+SELECT 'Empleados con AREA inexistente', COUNT(*)
+FROM bbf_empleados e LEFT JOIN bbf_areas a ON a.ID_AREA = e.ID_AREA
+WHERE e.ID_AREA IS NOT NULL AND a.ID_AREA IS NULL
+UNION ALL
+SELECT 'Empleados con CARGO inexistente', COUNT(*)
+FROM bbf_empleados e LEFT JOIN bbf_cargos c ON c.ID_CARGO = e.ID_CARGO
+WHERE e.ID_CARGO IS NOT NULL AND c.ID_CARGO IS NULL
+UNION ALL
+SELECT 'Empleados con TIPO_CONTRATO inexistente', COUNT(*)
+FROM bbf_empleados e LEFT JOIN bbf_tipos_contrato tc ON tc.ID_TIPO_CONTRATO = e.ID_TIPO_CONTRATO
+WHERE e.ID_TIPO_CONTRATO IS NOT NULL AND tc.ID_TIPO_CONTRATO IS NULL
+UNION ALL
+SELECT 'ROL_PERMISOS huerfanos', COUNT(*)
+FROM bbf_rol_permisos rp
+LEFT JOIN bbf_roles r ON r.ID_ROL = rp.ID_ROL
+LEFT JOIN bbf_permisos p ON p.ID_PERMISO = rp.ID_PERMISO
+WHERE r.ID_ROL IS NULL OR p.ID_PERMISO IS NULL
+UNION ALL
+SELECT 'USUARIO_ROLES huerfanos', COUNT(*)
+FROM bbf_usuario_roles ur
+LEFT JOIN bbf_usuarios u ON u.ID_USUARIO = ur.ID_USUARIO
+LEFT JOIN bbf_roles r ON r.ID_ROL = ur.ID_ROL
+WHERE u.ID_USUARIO IS NULL OR r.ID_ROL IS NULL;

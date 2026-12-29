@@ -28,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.jwt' => JwtAuthenticate::class,
             'permission' => EnsurePermission::class,
         ]);
+
+        $middleware->api(prepend: [
+            \Illuminate\Http\Middleware\HandleCors::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/*') || $request->expectsJson());

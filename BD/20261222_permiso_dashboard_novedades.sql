@@ -3,9 +3,8 @@
 -- Archivo: BD/20261222_permiso_dashboard_novedades.sql
 -- Motor: MySQL 8.0 / MariaDB 10.4+ (utf8mb4)
 -- Descripcion: Nuevo permiso para que el card "Resumen de
---   Novedades" del dashboard sea visible. El card depende de
---   este permiso (no de NOVEDADES_VER); el endpoint
---   GET /novelties/panel sigue requiriendo NOVEDADES_VER.
+--   Novedades" del dashboard sea visible y para consumir su
+--   endpoint GET /novelties/panel. No depende de NOVEDADES_VER.
 -- Idempotente: INSERT IGNORE por CODIGO unico.
 -- ============================================================
 

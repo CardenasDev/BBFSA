@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MyToolDeliveryController;
 use App\Http\Controllers\Api\NoveltyController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\ProyeccionController;
 use App\Http\Controllers\Api\ReturnController;
 use App\Http\Controllers\Api\RetirementController;
 use App\Http\Controllers\Api\RoleController;
@@ -256,7 +257,7 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::post('/', [NoveltyController::class, 'store'])->middleware('permission:NOVEDADES_CREAR');
         Route::post('disabilities', [NoveltyController::class, 'storeDisability'])->middleware('permission:NOVEDADES_CREAR');
         Route::get('disabilities/tracking/export', [NoveltyController::class, 'exportDisabilityTracking'])->middleware('permission:NOVEDADES_VER');
-        Route::get('panel', [NoveltyController::class, 'managementPanel'])->middleware('permission:NOVEDADES_VER');
+        Route::get('panel', [NoveltyController::class, 'managementPanel'])->middleware('permission:DASHBOARD_NOVEDADES_VER');
         Route::get('{id}', [NoveltyController::class, 'show'])->whereNumber('id')->middleware('permission:NOVEDADES_VER');
         Route::put('{id}', [NoveltyController::class, 'update'])->whereNumber('id')->middleware('permission:NOVEDADES_EDITAR');
         Route::put('{id}/disability', [NoveltyController::class, 'updateDisability'])->whereNumber('id')->middleware('permission:NOVEDADES_EDITAR');
@@ -333,5 +334,33 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::delete('employees/{employeeId}/documents/{documentId}', [ContractingController::class, 'deleteDocument'])->whereNumber(['employeeId', 'documentId'])->middleware('permission:CONTRATACION_DOCUMENTOS_ELIMINAR');
         Route::get('employees/{employeeId}/documents/{documentId}/file', [ContractingController::class, 'downloadDocument'])->whereNumber(['employeeId', 'documentId'])->middleware('permission:CONTRATACION_DOCUMENTOS_VER');
         Route::get('alerts', [ContractingController::class, 'listAlerts'])->middleware('permission:CONTRATACION_ALERTAS_VER');
+    });
+
+    Route::prefix('proyeccion')->group(function (): void {
+        // Variedades (catálogo)
+        Route::get('variedades', [ProyeccionController::class, 'variedades'])->middleware('permission:PROYECCIONES_VER');
+        Route::post('variedades', [ProyeccionController::class, 'storeVariedad'])->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::put('variedades/{id}', [ProyeccionController::class, 'updateVariedad'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::patch('variedades/{id}/estado', [ProyeccionController::class, 'toggleVariedad'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+
+        // Bloques (parametrización)
+        Route::get('bloques', [ProyeccionController::class, 'bloques'])->middleware('permission:PROYECCIONES_VER');
+        Route::post('bloques', [ProyeccionController::class, 'storeBloque'])->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::put('bloques/{id}', [ProyeccionController::class, 'updateBloque'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::patch('bloques/{id}/estado', [ProyeccionController::class, 'toggleBloque'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+
+        // Semanas
+        Route::get('semanas', [ProyeccionController::class, 'semanas'])->middleware('permission:PROYECCIONES_VER');
+        Route::post('semanas', [ProyeccionController::class, 'storeSemana'])->middleware('permission:PROYECCIONES_CREAR');
+        Route::get('semanas/{id}', [ProyeccionController::class, 'showSemana'])->whereNumber('id')->middleware('permission:PROYECCIONES_VER');
+        Route::post('semanas/{id}/iniciar-muestras', [ProyeccionController::class, 'iniciarMuestras'])->whereNumber('id')->middleware('permission:PROYECCIONES_CREAR');
+        Route::patch('semanas/{id}/estado', [ProyeccionController::class, 'cambiarEstadoSemana'])->whereNumber('id')->middleware('permission:PROYECCIONES_EDITAR');
+
+        // Muestras (captura)
+        Route::post('muestras', [ProyeccionController::class, 'storeMuestra'])->middleware('permission:PROYECCIONES_CREAR');
+        Route::get('semanas/{idProyeccionSemana}/bloques/{idBloque}/muestras', [ProyeccionController::class, 'muestrasSemana'])->whereNumber('idProyeccionSemana')->whereNumber('idBloque')->middleware('permission:PROYECCIONES_VER');
+
+        // Consulta de proyección calculada
+        Route::get('semanas/{id}/proyeccion', [ProyeccionController::class, 'proyeccionCalculada'])->whereNumber('id')->middleware('permission:PROYECCIONES_VER');
     });
 });

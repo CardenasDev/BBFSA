@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs/operators';
 import { ProyeccionService } from '../../core/services/proyeccion.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -9,7 +9,7 @@ import { apiErrorMessage } from '../../shared/api-error';
 
 @Component({
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <div class="page-heading">
       <div>

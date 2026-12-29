@@ -47,23 +47,9 @@ export class MuestraCapturaComponent implements OnInit {
   private readonly router = inject(Router);
   readonly auth = inject(AuthService);
 
-  readonly idSemana = 0;
-  readonly idBloque = 0;
+  idSemana = 0;
+  idBloque = 0;
   readonly bloqueNombre = '';
-  readonly espacios = [1, 2, 3, 4, 5, 6, 7, 8];
-  readonly valores: { [key: number]: number } = {};
-  readonly error = signal('');
-  readonly guardando = signal(false);
-
-  ngOnInit(): void {
-    const semanaId = this.route.snapshot.paramMap.get('idProyeccionSemana');
-    const bloqueId = this.route.snapshot.paramMap.get('idBloque');
-    if (semanaId && bloqueId) {
-      this.idSemana = +semanaId;
-      this.idBloque = +bloqueId;
-      this.cargarMuestras();
-    }
-  }
 
   cargarMuestras(): void {
     this.service.listMuestras(this.idSemana, this.idBloque).subscribe({

@@ -109,10 +109,12 @@ export class ProyeccionService {
   }
 
   iniciarMuestras(id: number): Observable<{ muestras_inicializadas: number }> {
-    return this.http.post<ApiResponse<{ muestras_inicializadas: number }>>(
-      `${this.base}/semanas/${id}/iniciar-muestras`,
-      {},
-    );
+    return this.http
+      .post<ApiResponse<{ muestras_inicializadas: number }>>(
+        `${this.base}/semanas/${id}/iniciar-muestras`,
+        {},
+      )
+      .pipe(map((r) => r.data));
   }
 
   /* ----------------------------------------------------------------

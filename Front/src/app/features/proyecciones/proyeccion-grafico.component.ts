@@ -1,3 +1,4 @@
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { ProyeccionService } from '../../core/services/proyeccion.service';
@@ -7,7 +8,7 @@ import { apiErrorMessage } from '../../shared/api-error';
 
 @Component({
   standalone: true,
-  imports: [RouterLink],
+  imports: [CommonModule, RouterLink],
   template: `
     <div class="page-heading">
       <div>
@@ -23,15 +24,15 @@ import { apiErrorMessage } from '../../shared/api-error';
     @if (calculada()) {
       <section class="panel indicators">
         <div class="indicator">
-          <div class="value">{{ calculada().total_semanal | number }}</div>
+          <div class="value">{{ calculada()!.total_semanal | number }}</div>
           <div class="label">Total semanal (tallos)</div>
         </div>
         <div class="indicator rojo">
-          <div class="value">{{ calculada().total_rojo | number }}</div>
+          <div class="value">{{ calculada()!.total_rojo | number }}</div>
           <div class="label">Total color rojo</div>
         </div>
         <div class="indicator">
-          <div class="value">{{ calculada().bloques.length }}</div>
+          <div class="value">{{ calculada()!.bloques.length }}</div>
           <div class="label">Bloques incluidos</div>
         </div>
       </section>
@@ -83,7 +84,7 @@ import { apiErrorMessage } from '../../shared/api-error';
               </tr>
             </thead>
             <tbody>
-              @for (b of calculada().bloques; track b.id_bloque) {
+              @for (b of calculada()!.bloques; track b.id_bloque) {
                 <tr>
                   <td><strong>{{ b.nombre_bloque }}</strong></td>
                   <td>{{ b.variedad }}</td>

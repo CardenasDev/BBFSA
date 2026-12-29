@@ -6,6 +6,13 @@ import {
   permissionGuard,
 } from './core/guards/auth.guards';
 import { AdminLayoutComponent } from './layout/admin-layout.component';
+import { BloquesListComponent } from './features/proyecciones/bloques-list.component';
+import { BloqueFormComponent } from './features/proyecciones/bloque-form.component';
+import { SemanasListComponent } from './features/proyecciones/semanas-list.component';
+import { SemanaFormComponent } from './features/proyecciones/semana-form.component';
+import { SemanaDetalleComponent } from './features/proyecciones/semana-detalle.component';
+import { MuestraCapturaComponent } from './features/proyecciones/muestra-captura.component';
+import { ProyeccionGraficoComponent } from './features/proyecciones/proyeccion-grafico.component';
 
 export const routes: Routes = [
   {
@@ -595,6 +602,23 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/system/system-pages.component').then((m) => m.UnauthorizedComponent),
       },
+      // Proyección semanal de producción de rosas
+      {
+        path: 'proyecciones',
+        canActivate: [permissionGuard],
+        data: { permissions: ['PROYECCIONES_VER'] },
+        children: [
+          { path: 'bloques', loadComponent: () => BloquesListComponent },
+          { path: 'bloques/nuevo', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_ADMINISTRAR'] }, loadComponent: () => BloqueFormComponent },
+          { path: 'bloques/:id/editar', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_ADMINISTRAR'] }, loadComponent: () => BloqueFormComponent },
+          { path: 'semanas', loadComponent: () => SemanasListComponent },
+          { path: 'semanas/nuevo', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_CREAR'] }, loadComponent: () => SemanaFormComponent },
+          { path: 'semanas/:id', loadComponent: () => SemanaDetalleComponent },
+          { path: 'semanas/:idProyeccionSemana/bloques/:idBloque/muestras', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_CREAR'] }, loadComponent: () => MuestraCapturaComponent },
+          { path: 'semanas/:id/proyeccion', loadComponent: () => ProyeccionGraficoComponent },
+        ],
+      },
+
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
     ],
   },

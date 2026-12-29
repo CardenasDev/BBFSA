@@ -336,6 +336,7 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::get('alerts', [ContractingController::class, 'listAlerts'])->middleware('permission:CONTRATACION_ALERTAS_VER');
     });
 
+    // Proyección semanal de producción de rosas
     Route::prefix('proyeccion')->group(function (): void {
         // Variedades (catálogo)
         Route::get('variedades', [ProyeccionController::class, 'variedades'])->middleware('permission:PROYECCIONES_VER');
@@ -348,6 +349,10 @@ Route::middleware('auth.jwt')->group(function (): void {
         Route::post('bloques', [ProyeccionController::class, 'storeBloque'])->middleware('permission:PROYECCIONES_ADMINISTRAR');
         Route::put('bloques/{id}', [ProyeccionController::class, 'updateBloque'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
         Route::patch('bloques/{id}/estado', [ProyeccionController::class, 'toggleBloque'])->whereNumber('id')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::get('bloques/{idBloque}/variedades', [ProyeccionController::class, 'bloqueVariedades'])->whereNumber('idBloque')->middleware('permission:PROYECCIONES_VER');
+        Route::post('bloques/{idBloque}/variedades', [ProyeccionController::class, 'storeBloqueVariedad'])->whereNumber('idBloque')->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::put('bloques/{idBloque}/variedades/{idBloqueVariedad}', [ProyeccionController::class, 'updateBloqueVariedad'])->whereNumber(['idBloque', 'idBloqueVariedad'])->middleware('permission:PROYECCIONES_ADMINISTRAR');
+        Route::delete('bloques/{idBloque}/variedades/{idBloqueVariedad}', [ProyeccionController::class, 'destroyBloqueVariedad'])->whereNumber(['idBloque', 'idBloqueVariedad'])->middleware('permission:PROYECCIONES_ADMINISTRAR');
 
         // Semanas
         Route::get('semanas', [ProyeccionController::class, 'semanas'])->middleware('permission:PROYECCIONES_VER');

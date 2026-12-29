@@ -59,15 +59,57 @@ class ProyeccionService
 
     public function bloques(bool $includeInactive = false): array
     {
-        return array_map(static fn (array $r): array => [
-            'id_bloque' => (int) ($r['id_bloque'] ?? 0),
-            'nombre' => (string) ($r['nombre'] ?? ''),
-            'id_variedad' => (int) ($r['id_variedad'] ?? 0),
-            'variedad' => (string) ($r['variedad'] ?? ''),
-            'color' => (string) ($r['color'] ?? ''),
-            'numero_real_camas' => (int) ($r['numero_real_camas'] ?? 0),
-            'activo' => (bool) ($r['activo'] ?? false),
-        ], $this->repo->bloquesList($includeInactive));
+        $variedadesActivas = array_fill_keys(
+            array_map(
+                static fn (array $variedad): int => (int) ($variedad['id_variedad'] ?? 0),
+                $this->repo->variedadesList(false),
+            ),
+            true,
+        );
+        $bloques = [];
+
+        foreach ($this->repo->bloquesList($includeInactive) as $bloque) {
+            $idBloque = (int) ($bloque['id_bloque'] ?? 0);
+            $asignaciones = $this->repo->bloqueVariedadesList($idBloque);
+            $incluidas = 0;
+
+            foreach ($asignaciones as $asignacion) {
+                $idVariedad = (int) ($asignacion['id_variedad'] ?? 0);
+                if (
+                    ! $includeInactive
+                    && (! (bool) ($asignacion['activo'] ?? false) || ! isset($variedadesActivas[$idVariedad]))
+                ) {
+                    continue;
+                }
+
+                $bloques[] = [
+                    'id_bloque' => $idBloque,
+                    'id_bloque_variedad' => (int) ($asignacion['id_bloque_variedad'] ?? 0),
+                    'nombre' => (string) ($bloque['nombre'] ?? ''),
+                    'id_variedad' => $idVariedad,
+                    'variedad' => (string) ($asignacion['variedad'] ?? ''),
+                    'color' => (string) ($asignacion['color'] ?? ''),
+                    'numero_real_camas' => (int) ($asignacion['numero_real_camas'] ?? 0),
+                    'activo' => (bool) ($bloque['activo'] ?? false),
+                ];
+                $incluidas++;
+            }
+
+            if ($incluidas === 0) {
+                $bloques[] = [
+                    'id_bloque' => $idBloque,
+                    'id_bloque_variedad' => null,
+                    'nombre' => (string) ($bloque['nombre'] ?? ''),
+                    'id_variedad' => 0,
+                    'variedad' => '',
+                    'color' => '',
+                    'numero_real_camas' => 0,
+                    'activo' => (bool) ($bloque['activo'] ?? false),
+                ];
+            }
+        }
+
+        return $bloques;
     }
 
     public function saveBloque(array $data, ?int $userId, array $context): array
@@ -88,13 +130,115 @@ class ProyeccionService
             throw new ApiException('El número real de camas no puede ser negativo.', 422);
         }
 
-        $result = $this->repo->saveBloque($id, $nombre, $idVariedad, $numeroRealCamas, $activo);
-
+        $result = $this->repo->saveBloque($id, $nombre, $activo);
         $savedId = (int) ($result['id_bloque'] ?? $id ?? 0);
+        if ($savedId <= 0) {
+            throw new ApiException('No se pudo identificar el bloque guardado.', 500);
+        }
+
+        $asignacionId = null;
+        foreach ($this->repo->bloqueVariedadesList($savedId) as $asignacion) {
+            if ((int) ($asignacion['id_variedad'] ?? 0) === $idVariedad) {
+                $asignacionId = (int) ($asignacion['id_bloque_variedad'] ?? 0) ?: null;
+                break;
+            }
+        }
+        $asignacion = $this->repo->saveBloqueVariedad(
+            $asignacionId,
+            $savedId,
+            $idVariedad,
+            $numeroRealCamas,
+            true,
+        );
+        $result['id_bloque_variedad'] = $asignacion['id_bloque_variedad'] ?? $asignacionId;
+
         $action = $id ? 'ACTUALIZAR' : 'CREAR';
         $this->auditIfNeeded($userId, $action, 'BLOQUE', $savedId, $data, $result, $context);
 
         return $result;
+    }
+
+    public function bloqueVariedades(int $idBloque): array
+    {
+        $exists = false;
+        foreach ($this->repo->bloquesList(true) as $bloque) {
+            if ((int) ($bloque['id_bloque'] ?? 0) === $idBloque) {
+                $exists = true;
+                break;
+            }
+        }
+        if (! $exists) {
+            throw new ApiException('Bloque no encontrado.', 404);
+        }
+
+        return array_map(static fn (array $r): array => [
+            'id_bloque_variedad' => (int) ($r['id_bloque_variedad'] ?? 0),
+            'id_bloque' => (int) ($r['id_bloque'] ?? 0),
+            'id_variedad' => (int) ($r['id_variedad'] ?? 0),
+            'variedad' => (string) ($r['variedad'] ?? ''),
+            'color' => (string) ($r['color'] ?? ''),
+            'numero_real_camas' => (int) ($r['numero_real_camas'] ?? 0),
+            'activo' => (bool) ($r['activo'] ?? false),
+        ], $this->repo->bloqueVariedadesList($idBloque));
+    }
+
+    public function saveBloqueVariedad(array $data, int $idBloque, ?int $idBloqueVariedad, ?int $userId, array $context): array
+    {
+        $idVariedad = (int) ($data['id_variedad'] ?? 0);
+        $numeroRealCamas = (int) ($data['numero_real_camas'] ?? 0);
+        $activo = (bool) ($data['activo'] ?? true);
+        if ($idVariedad <= 0 || $numeroRealCamas < 0) {
+            throw new ApiException('La variedad y un número de camas no negativo son obligatorios.', 422);
+        }
+
+        if ($idBloqueVariedad !== null) {
+            $belongsToBlock = false;
+            foreach ($this->repo->bloqueVariedadesList($idBloque) as $asignacion) {
+                if ((int) ($asignacion['id_bloque_variedad'] ?? 0) === $idBloqueVariedad) {
+                    $belongsToBlock = true;
+                    break;
+                }
+            }
+            if (! $belongsToBlock) {
+                throw new ApiException('La variedad no pertenece al bloque indicado.', 404);
+            }
+        }
+
+        $result = $this->repo->saveBloqueVariedad(
+            $idBloqueVariedad,
+            $idBloque,
+            $idVariedad,
+            $numeroRealCamas,
+            $activo,
+        );
+        $this->auditIfNeeded(
+            $userId,
+            $idBloqueVariedad ? 'ACTUALIZAR' : 'CREAR',
+            'BLOQUE_VARIEDAD',
+            (int) ($result['id_bloque_variedad'] ?? $idBloqueVariedad ?? 0),
+            $data,
+            $result,
+            $context,
+        );
+
+        return $result;
+    }
+
+    public function deleteBloqueVariedad(int $idBloque, int $idBloqueVariedad, ?int $userId, array $context): void
+    {
+        $belongsToBlock = false;
+        foreach ($this->repo->bloqueVariedadesList($idBloque) as $asignacion) {
+            if ((int) ($asignacion['id_bloque_variedad'] ?? 0) === $idBloqueVariedad) {
+                $belongsToBlock = true;
+                break;
+            }
+        }
+        if (! $belongsToBlock) {
+            throw new ApiException('La variedad no pertenece al bloque indicado.', 404);
+        }
+
+        $this->repo->deleteBloqueVariedad($idBloqueVariedad);
+        $this->auditIfNeeded($userId, 'ELIMINAR', 'BLOQUE_VARIEDAD', $idBloqueVariedad, null, null, $context);
     }
 
     public function setBloqueEstado(int $id, bool $activo): void

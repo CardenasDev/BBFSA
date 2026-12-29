@@ -4,6 +4,7 @@ import { ProyeccionService } from '../../core/services/proyeccion.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Semana, Bloque } from '../../core/models/proyeccion.models';
 import { apiErrorMessage } from '../../shared/api-error';
+import { forkJoin, map } from 'rxjs';
 
 @Component({
   standalone: true,
@@ -17,13 +18,13 @@ import { apiErrorMessage } from '../../shared/api-error';
           Estado: <strong>{{ semana()?.estado }}</strong></p>
       </div>
       <div class="actions">
-        <a [routerLink]="'/proyecciones/semanas'" class="btn secondary">Volver al listado</a>
+        <a [routerLink]="'/admin/proyecciones/semanas'" class="btn secondary">Volver al listado</a>
         @if (auth.hasPermission('PROYECCIONES_CREAR') && semana()?.estado === 'BORRADOR') {
           <button class="btn primary" type="button" (click)="iniciarMuestras()" [disabled]="inicializando()">
             {{ inicializado() ? 'Muestras inicializadas' : 'Inicializar muestras' }}
           </button>
         }
-        <a [routerLink]="'/proyecciones/semanas/' + semana()!.id_proyeccion_semana + '/proyeccion'"
+        <a [routerLink]="'/admin/proyecciones/semanas/' + semana()!.id_proyeccion_semana + '/proyeccion'"
            class="btn primary">Ver gráfico de proyección</a>
       </div>
     </div>
@@ -43,11 +44,12 @@ import { apiErrorMessage } from '../../shared/api-error';
               <th>Color</th>
               <th>Camas reales</th>
               <th>Espacios de muestra (1-8)</th>
+              <th>Total registrado</th>
               <th>Acciones</th>
             </tr>
           </thead>
           <tbody>
-            @for (bloque of bloques(); track bloque.id_bloque) {
+            @for (bloque of bloques(); track bloque.id_bloque_variedad ?? ('bloque-' + bloque.id_bloque)) {
               <tr>
                 <td><strong>{{ bloque.nombre }}</strong></td>
                 <td>{{ bloque.variedad }}</td>
@@ -62,13 +64,14 @@ import { apiErrorMessage } from '../../shared/api-error';
                     }
                   </div>
                 </td>
+                <td>{{ getTotalRegistrado(bloque.id_bloque) }}</td>
                 <td>
-                  <a [routerLink]="'/proyecciones/semanas/' + semana()!.id_proyeccion_semana + '/bloques/' + bloque.id_bloque + '/muestras'"
+                  <a [routerLink]="'/admin/proyecciones/semanas/' + semana()!.id_proyeccion_semana + '/bloques/' + bloque.id_bloque + '/muestras'"
                      class="btn small">Editar valores</a>
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="6" class="empty">No hay bloques activos para esta semana.</td></tr>
+              <tr><td colspan="7" class="empty">No hay bloques activos para esta semana.</td></tr>
             }
           </tbody>
         </table>
@@ -88,6 +91,8 @@ export class SemanaDetalleComponent implements OnInit {
   readonly loading = signal(false);
   readonly inicializando = signal(false);
   readonly inicializado = signal(false);
+  readonly espaciosMuestra = [1, 2, 3, 4, 5, 6, 7, 8];
+  private readonly muestrasPorBloque = signal<Record<number, Record<number, number>>>({});
 
   private semanaId = 0;
 
@@ -112,15 +117,47 @@ export class SemanaDetalleComponent implements OnInit {
 
   loadBloques(): void {
     this.service.listBloques(true).subscribe({
-      next: (data) => this.bloques.set(data),
+      next: (data) => {
+        this.bloques.set(data);
+        const idsBloque = Array.from(new Set(data.map((bloque) => bloque.id_bloque)));
+        if (idsBloque.length === 0) {
+          this.muestrasPorBloque.set({});
+          return;
+        }
+
+        forkJoin(
+          idsBloque.map((idBloque) =>
+            this.service.listMuestras(this.semanaId, idBloque).pipe(
+              map((muestras) => ({ idBloque, muestras })),
+            ),
+          ),
+        ).subscribe({
+          next: (resultados) => {
+            const valoresPorBloque: Record<number, Record<number, number>> = {};
+            for (const { idBloque, muestras } of resultados) {
+              const valores: Record<number, number> = {};
+              for (const muestra of muestras) {
+                if (muestra.numero_espacio >= 1 && muestra.numero_espacio <= 8) {
+                  valores[muestra.numero_espacio] = muestra.valor;
+                }
+              }
+              valoresPorBloque[idBloque] = valores;
+            }
+            this.muestrasPorBloque.set(valoresPorBloque);
+          },
+          error: (err) => this.error.set(apiErrorMessage(err, 'No fue posible cargar las muestras.')),
+        });
+      },
       error: () => this.bloques.set([]),
     });
   }
 
   getValor(idBloque: number, espacio: number): number {
-    // Los valores se cargan desde el backend al editar; aquí mostramos 0 por defecto
-    // hasta que el usuario los guarde mediante el componente de edición de muestras.
-    return 0;
+    return this.muestrasPorBloque()[idBloque]?.[espacio] ?? 0;
+  }
+
+  getTotalRegistrado(idBloque: number): number {
+    return this.espaciosMuestra.reduce((total, espacio) => total + this.getValor(idBloque, espacio), 0);
   }
 
   iniciarMuestras(): void {

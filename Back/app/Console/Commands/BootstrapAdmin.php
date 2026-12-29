@@ -51,6 +51,10 @@ class BootstrapAdmin extends Command
         ['HERRAMIENTAS_ENTREGAR', 'Registrar entregas de herramientas', 'HERRAMIENTAS'],
         ['HERRAMIENTAS_CONFIRMAR', 'Confirmar entregas de herramientas', 'HERRAMIENTAS'],
         ['HERRAMIENTAS_ELIMINAR', 'Eliminar entregas pendientes de herramientas', 'HERRAMIENTAS'],
+        ['PROYECCIONES_VER', 'Ver proyecciones semanales', 'PROYECCIONES'],
+        ['PROYECCIONES_CREAR', 'Crear semanas y capturar muestras', 'PROYECCIONES'],
+        ['PROYECCIONES_EDITAR', 'Editar semanas y muestras', 'PROYECCIONES'],
+        ['PROYECCIONES_ADMINISTRAR', 'Administrar catálogos de proyección', 'PROYECCIONES'],
     ];
 
     public function handle(): int

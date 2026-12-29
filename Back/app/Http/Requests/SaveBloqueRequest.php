@@ -2,13 +2,21 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Validation\Rule;
+
 class SaveBloqueRequest extends ApiRequest
 {
     public function rules(): array
     {
         return [
             'id_bloque' => ['nullable', 'integer', 'min:1'],
-            'nombre' => ['required', 'string', 'max:150', 'unique:bbf_proyeccion_bloques,nombre'],
+            'nombre' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('bbf_proyeccion_bloques', 'nombre')
+                    ->ignore($this->route('id') ?? $this->input('id_bloque'), 'id_bloque'),
+            ],
             'id_variedad' => ['required', 'integer', 'exists:bbf_proyeccion_variedades,id_variedad'],
             'numero_real_camas' => ['required', 'integer', 'min:0'],
             'activo' => ['nullable', 'boolean'],

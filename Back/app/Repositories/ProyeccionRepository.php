@@ -2,9 +2,9 @@
 
 namespace App\Repositories;
 
-use Illuminate\Support\Facades\DB;
+use App\Exceptions\ApiException;
 
-class ProyeccionRepository
+class ProyeccionRepository extends StoredProcedureRepository
 {
     /* ----------------------------------------------------------------
      * Variedades
@@ -12,46 +12,50 @@ class ProyeccionRepository
 
     public function variedadesList(bool $includeInactive = false): array
     {
-        $sql = 'SELECT id_variedad, nombre, color, codigo_hex, activo
-                FROM bbf_proyeccion_variedades
-                WHERE 1=1 ' . ($includeInactive ? '' : 'AND activo = 1') . '
-                ORDER BY nombre ASC';
-
-        return DB::select($sql);
+        try {
+            return $this->call('SP_BBF_PROY_VARIEDADES_LISTAR', [(int) $includeInactive]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al listar variedades: ' . $e->getMessage(), 500);
+        }
     }
 
     public function saveVariedad(?int $id, string $nombre, string $color, ?string $codigoHex, bool $activo): array
     {
-        $existing = $this->variedadByNombre($nombre);
-        if ($existing && (int) ($existing['id_variedad'] ?? 0) !== (int) $id) {
-            throw new \App\Exceptions\ApiException('Ya existe una variedad con este nombre.', 422);
+        try {
+            return $this->first('SP_BBF_PROY_VARIEDAD_GUARDAR', [
+                $id ?: null,
+                $nombre,
+                $color,
+                $codigoHex,
+                (int) $activo,
+            ]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al guardar variedad: ' . $e->getMessage(), 500);
         }
-
-        if ($id) {
-            DB::update(
-                'UPDATE bbf_proyeccion_variedades SET nombre = ?, color = ?, codigo_hex = ?, activo = ? WHERE id_variedad = ?',
-                [$nombre, $color, $codigoHex, (int) $activo, $id]
-            );
-            return ['id_variedad' => $id, 'nombre' => $nombre, 'color' => $color, 'codigo_hex' => $codigoHex, 'activo' => $activo];
-        }
-
-        $insertId = DB::insert(
-            'INSERT INTO bbf_proyeccion_variedades (nombre, color, codigo_hex, activo) VALUES (?, ?, ?, ?)',
-            [$nombre, $color, $codigoHex, (int) $activo]
-        );
-
-        return ['id_variedad' => (int) $insertId, 'nombre' => $nombre, 'color' => $color, 'codigo_hex' => $codigoHex, 'activo' => $activo];
     }
 
     public function setVariedadActivo(int $id, bool $activo): void
     {
-        DB::update('UPDATE bbf_proyeccion_variedades SET activo = ? WHERE id_variedad = ?', [(int) $activo, $id]);
-    }
+        try {
+            foreach ($this->variedadesList(true) as $variedad) {
+                if ((int) ($variedad['id_variedad'] ?? 0) === $id) {
+                    $this->saveVariedad(
+                        $id,
+                        (string) $variedad['nombre'],
+                        (string) $variedad['color'],
+                        $variedad['codigo_hex'] ?? null,
+                        $activo,
+                    );
+                    return;
+                }
+            }
 
-    private function variedadByNombre(string $nombre): ?array
-    {
-        $row = DB::select('SELECT id_variedad, nombre FROM bbf_proyeccion_variedades WHERE nombre = ? LIMIT 1', [$nombre]);
-        return $row ? (array) $row[0] : null;
+            throw new ApiException('Variedad no encontrada.', 404);
+        } catch (ApiException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al cambiar estado de variedad: ' . $e->getMessage(), 500);
+        }
     }
 
     /* ----------------------------------------------------------------
@@ -60,48 +64,75 @@ class ProyeccionRepository
 
     public function bloquesList(bool $includeInactive = false): array
     {
-        $sql = 'SELECT b.id_bloque, b.nombre, b.id_variedad, v.nombre AS variedad, v.color AS color,
-                       b.numero_real_camas, b.activo
-                FROM bbf_proyeccion_bloques b
-                INNER JOIN bbf_proyeccion_variedades v ON v.id_variedad = b.id_variedad
-                WHERE 1=1 ' . ($includeInactive ? '' : 'AND b.activo = 1 AND v.activo = 1') . '
-                ORDER BY b.nombre ASC';
-
-        return DB::select($sql);
+        try {
+            return $this->call('SP_BBF_PROY_BLOQUES_LISTAR', [(int) $includeInactive]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al listar bloques: ' . $e->getMessage(), 500);
+        }
     }
 
-    public function saveBloque(?int $id, string $nombre, int $idVariedad, int $numeroRealCamas, bool $activo): array
+    public function saveBloque(?int $id, string $nombre, bool $activo): array
     {
-        $existing = $this->bloqueByNombre($nombre);
-        if ($existing && (int) ($existing['id_bloque'] ?? 0) !== (int) $id) {
-            throw new \App\Exceptions\ApiException('Ya existe un bloque con este nombre.', 422);
+        try {
+            return $this->first('SP_BBF_PROY_BLOQUE_GUARDAR', [
+                $id ?: null,
+                $nombre,
+                (int) $activo,
+            ]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al guardar bloque: ' . $e->getMessage(), 500);
         }
-
-        if ($id) {
-            DB::update(
-                'UPDATE bbf_proyeccion_bloques SET nombre = ?, id_variedad = ?, numero_real_camas = ?, activo = ? WHERE id_bloque = ?',
-                [$nombre, $idVariedad, $numeroRealCamas, (int) $activo, $id]
-            );
-            return ['id_bloque' => $id, 'nombre' => $nombre, 'id_variedad' => $idVariedad, 'numero_real_camas' => $numeroRealCamas, 'activo' => $activo];
-        }
-
-        $insertId = DB::insert(
-            'INSERT INTO bbf_proyeccion_bloques (nombre, id_variedad, numero_real_camas, activo) VALUES (?, ?, ?, ?)',
-            [$nombre, $idVariedad, $numeroRealCamas, (int) $activo]
-        );
-
-        return ['id_bloque' => (int) $insertId, 'nombre' => $nombre, 'id_variedad' => $idVariedad, 'numero_real_camas' => $numeroRealCamas, 'activo' => $activo];
     }
 
     public function setBloqueActivo(int $id, bool $activo): void
     {
-        DB::update('UPDATE bbf_proyeccion_bloques SET activo = ? WHERE id_bloque = ?', [(int) $activo, $id]);
+        try {
+            foreach ($this->bloquesList(true) as $bloque) {
+                if ((int) ($bloque['id_bloque'] ?? 0) === $id) {
+                    $this->saveBloque($id, (string) $bloque['nombre'], $activo);
+                    return;
+                }
+            }
+
+            throw new ApiException('Bloque no encontrado.', 404);
+        } catch (ApiException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al cambiar estado de bloque: ' . $e->getMessage(), 500);
+        }
     }
 
-    private function bloqueByNombre(string $nombre): ?array
+    public function bloqueVariedadesList(int $idBloque): array
     {
-        $row = DB::select('SELECT id_bloque, nombre FROM bbf_proyeccion_bloques WHERE nombre = ? LIMIT 1', [$nombre]);
-        return $row ? (array) $row[0] : null;
+        try {
+            return $this->call('SP_BBF_PROY_BLOQUE_VARIEDADES_LISTAR', [$idBloque]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al listar variedades del bloque: ' . $e->getMessage(), 500);
+        }
+    }
+
+    public function saveBloqueVariedad(?int $id, int $idBloque, int $idVariedad, int $numeroRealCamas, bool $activo): array
+    {
+        try {
+            return $this->first('SP_BBF_PROY_BLOQUE_VARIEDAD_GUARDAR', [
+                $id ?: null,
+                $idBloque,
+                $idVariedad,
+                $numeroRealCamas,
+                (int) $activo,
+            ]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al guardar variedad del bloque: ' . $e->getMessage(), 500);
+        }
+    }
+
+    public function deleteBloqueVariedad(int $id): void
+    {
+        try {
+            $this->first('SP_BBF_PROY_BLOQUE_VARIEDAD_ELIMINAR', [$id]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al eliminar variedad del bloque: ' . $e->getMessage(), 500);
+        }
     }
 
     /* ----------------------------------------------------------------
@@ -110,63 +141,80 @@ class ProyeccionRepository
 
     public function semanasList(): array
     {
-        $sql = 'SELECT id_proyeccion_semana, anio, numero_semana, nombre_semana, fecha_inicio, fecha_fin,
-                       estado, observaciones, id_usuario_crea, eliminado, created_at, updated_at
-                FROM bbf_proyecciones_semanales
-                WHERE eliminado = 0
-                ORDER BY anio DESC, numero_semana DESC';
-
-        return DB::select($sql);
-    }
-
-    public function semanaById(int $id): ?array
-    {
-        $rows = DB::select(
-            'SELECT id_proyeccion_semana, anio, numero_semana, nombre_semana, fecha_inicio, fecha_fin,
-                    estado, observaciones, id_usuario_crea, eliminado, created_at, updated_at
-             FROM bbf_proyecciones_semanales
-             WHERE id_proyeccion_semana = ? AND eliminado = 0',
-            [$id]
-        );
-        return $rows ? (array) $rows[0] : null;
+        try {
+            return $this->call('SP_BBF_PROY_SEMANAS_LISTAR', []);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al listar semanas: ' . $e->getMessage(), 500);
+        }
     }
 
     public function semanaExists(int $anio, int $numeroSemana, ?int $excludeId = null): bool
     {
-        $sql = 'SELECT COUNT(*) AS total FROM bbf_proyecciones_semanales WHERE anio = ? AND numero_semana = ? AND eliminado = 0';
-        $params = [$anio, $numeroSemana];
-
-        if ($excludeId) {
-            $sql .= ' AND id_proyeccion_semana != ?';
-            $params[] = $excludeId;
+        foreach ($this->semanasList() as $semana) {
+            if (
+                (int) ($semana['anio'] ?? 0) === $anio
+                && (int) ($semana['numero_semana'] ?? 0) === $numeroSemana
+                && (int) ($semana['id_proyeccion_semana'] ?? 0) !== $excludeId
+            ) {
+                return true;
+            }
         }
 
-        $row = DB::select($sql, $params)[0] ?? null;
-        return (int) ($row->total ?? 0) > 0;
+        return false;
+    }
+
+    public function semanaById(int $id): ?array
+    {
+        try {
+            $rows = $this->call('SP_BBF_PROY_SEMANAS_LISTAR', []);
+            foreach ($rows as $row) {
+                if ((int) ($row['id_proyeccion_semana'] ?? 0) === $id) {
+                    return $row;
+                }
+            }
+            return null;
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al obtener semana: ' . $e->getMessage(), 500);
+        }
     }
 
     public function saveSemana(?int $id, int $anio, int $numeroSemana, ?string $nombreSemana, string $fechaInicio, ?string $fechaFin, string $estado, ?string $observaciones, int $usuarioCrea): array
     {
-        if ($id) {
-            DB::update(
-                'UPDATE bbf_proyecciones_semanales SET anio = ?, numero_semana = ?, nombre_semana = ?, fecha_inicio = ?, fecha_fin = ?, estado = ?, observaciones = ? WHERE id_proyeccion_semana = ?',
-                [$anio, $numeroSemana, $nombreSemana, $fechaInicio, $fechaFin, $estado, $observaciones, $id]
-            );
-            return ['id_proyeccion_semana' => $id, 'anio' => $anio, 'numero_semana' => $numeroSemana, 'estado' => $estado];
+        try {
+            return $this->first('SP_BBF_PROY_SEMANA_GUARDAR', [
+                $id ?: null,
+                $anio,
+                $numeroSemana,
+                $nombreSemana,
+                $fechaInicio,
+                $fechaFin,
+                $estado,
+                $observaciones,
+                $usuarioCrea,
+            ]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al guardar semana: ' . $e->getMessage(), 500);
         }
-
-        $insertId = DB::insert(
-            'INSERT INTO bbf_proyecciones_semanales (anio, numero_semana, nombre_semana, fecha_inicio, fecha_fin, estado, observaciones, id_usuario_crea)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$anio, $numeroSemana, $nombreSemana, $fechaInicio, $fechaFin, $estado, $observaciones, $usuarioCrea]
-        );
-
-        return ['id_proyeccion_semana' => (int) $insertId, 'anio' => $anio, 'numero_semana' => $numeroSemana, 'estado' => $estado];
     }
 
     public function setSemanaEstado(int $id, string $estado): void
     {
-        DB::update('UPDATE bbf_proyecciones_semanales SET estado = ? WHERE id_proyeccion_semana = ?', [$estado, $id]);
+        $semana = $this->semanaById($id);
+        if (! $semana) {
+            throw new ApiException('Semana de proyección no encontrada.', 404);
+        }
+
+        $this->saveSemana(
+            $id,
+            (int) ($semana['anio'] ?? 0),
+            (int) ($semana['numero_semana'] ?? 0),
+            $semana['nombre_semana'] ?? null,
+            (string) ($semana['fecha_inicio'] ?? ''),
+            $semana['fecha_fin'] ?? null,
+            $estado,
+            $semana['observaciones'] ?? null,
+            (int) ($semana['id_usuario_crea'] ?? 0),
+        );
     }
 
     /* ----------------------------------------------------------------
@@ -175,61 +223,35 @@ class ProyeccionRepository
 
     public function muestrasBySemanaYBloque(int $idProyeccionSemana, int $idBloque): array
     {
-        return DB::select(
-            'SELECT id_muestra, id_proyeccion_semana, id_bloque, numero_espacio, valor, created_at, updated_at
-             FROM bbf_proyeccion_muestras
-             WHERE id_proyeccion_semana = ? AND id_bloque = ?
-             ORDER BY numero_espacio ASC',
-            [$idProyeccionSemana, $idBloque]
-        );
+        try {
+            return $this->call('SP_BBF_PROY_MUESTRAS_LISTAR', [$idProyeccionSemana, $idBloque]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al listar muestras: ' . $e->getMessage(), 500);
+        }
     }
 
     public function saveMuestra(int $idProyeccionSemana, int $idBloque, int $numeroEspacio, int $valor): array
     {
-        $existing = DB::select(
-            'SELECT id_muestra FROM bbf_proyeccion_muestras WHERE id_proyeccion_semana = ? AND id_bloque = ? AND numero_espacio = ? LIMIT 1',
-            [$idProyeccionSemana, $idBloque, $numeroEspacio]
-        );
-
-        if ($existing) {
-            DB::update(
-                'UPDATE bbf_proyeccion_muestras SET valor = ? WHERE id_proyeccion_semana = ? AND id_bloque = ? AND numero_espacio = ?',
-                [$valor, $idProyeccionSemana, $idBloque, $numeroEspacio]
-            );
-            return ['id_muestra' => (int) $existing[0]->id_muestra, 'numero_espacio' => $numeroEspacio, 'valor' => $valor];
+        try {
+            return $this->first('SP_BBF_PROY_MUESTRA_GUARDAR', [
+                $idProyeccionSemana,
+                $idBloque,
+                $numeroEspacio,
+                $valor,
+            ]);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al guardar muestra: ' . $e->getMessage(), 500);
         }
-
-        $insertId = DB::insert(
-            'INSERT INTO bbf_proyeccion_muestras (id_proyeccion_semana, id_bloque, numero_espacio, valor) VALUES (?, ?, ?, ?)',
-            [$idProyeccionSemana, $idBloque, $numeroEspacio, $valor]
-        );
-
-        return ['id_muestra' => (int) $insertId, 'numero_espacio' => $numeroEspacio, 'valor' => $valor];
     }
 
     public function inicializarMuestrasSemana(int $idProyeccionSemana): int
     {
-        $bloques = DB::select('SELECT id_bloque FROM bbf_proyeccion_bloques WHERE activo = 1 ORDER BY nombre ASC');
-        $insertados = 0;
-
-        foreach ($bloques as $bloque) {
-            for ($espacio = 1; $espacio <= 8; $espacio++) {
-                $yaExiste = DB::select(
-                    'SELECT id_muestra FROM bbf_proyeccion_muestras WHERE id_proyeccion_semana = ? AND id_bloque = ? AND numero_espacio = ? LIMIT 1',
-                    [$idProyeccionSemana, (int) $bloque->id_bloque, $espacio]
-                );
-
-                if (empty($yaExiste)) {
-                    DB::insert(
-                        'INSERT INTO bbf_proyeccion_muestras (id_proyeccion_semana, id_bloque, numero_espacio, valor) VALUES (?, ?, ?, 0)',
-                        [$idProyeccionSemana, (int) $bloque->id_bloque, $espacio]
-                    );
-                    $insertados++;
-                }
-            }
+        try {
+            $result = $this->first('SP_BBF_PROY_SEMANA_INICIAR_MUESTRAS', [$idProyeccionSemana]);
+            return (int) ($result['muestras_inicializadas'] ?? 0);
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al inicializar muestras: ' . $e->getMessage(), 500);
         }
-
-        return $insertados;
     }
 
     /* ----------------------------------------------------------------
@@ -238,78 +260,89 @@ class ProyeccionRepository
 
     public function proyeccionCalculada(int $idProyeccionSemana): array
     {
-        $semana = $this->semanaById($idProyeccionSemana);
-        if (! $semana) {
-            throw new \App\Exceptions\ApiException('Semana de proyección no encontrada.', 404);
-        }
-
-        $bloques = $this->bloquesList(true);
-
-        $detalle = [];
-        $totalSemanal = 0.0;
-        $totalesPorVariedad = [];
-        $totalesPorColor = [];
-
-        foreach ($bloques as $bloque) {
-            $idBloque = (int) $bloque->id_bloque;
-            $muestras = $this->muestrasBySemanaYBloque($idProyeccionSemana, $idBloque);
-
-            // Garantizar 8 espacios; los faltantes se asumen como 0
-            $valores = array_fill(1, 8, 0);
-            foreach ($muestras as $m) {
-                $valores[(int) $m->numero_espacio] = (int) $m->valor;
+        try {
+            $semana = $this->semanaById($idProyeccionSemana);
+            if (! $semana) {
+                throw new ApiException('Semana de proyección no encontrada.', 404);
             }
 
-            $suma = array_sum($valores);
-            $promedio = $suma / 8;
-            $numeroRealCamas = (int) ($bloque->numero_real_camas ?? 0);
-            $proyeccionBloque = $promedio * $numeroRealCamas;
+            $detalle = [];
+            $totalSemanal = 0.0;
+            $totalesPorVariedad = [];
+            $totalesPorColor = [];
 
-            $totalSemanal += $proyeccionBloque;
+            foreach ($this->call('SP_BBF_PROY_CALCULADA', [$idProyeccionSemana]) as $bloque) {
+                $idBloque = (int) ($bloque['id_bloque'] ?? 0);
+                $valores = array_fill(1, 8, 0);
 
-            $variedad = (string) ($bloque->variedad ?? '');
-            $color = (string) ($bloque->color ?? '');
+                $espacios = explode(',', (string) ($bloque['espacios'] ?? ''));
+                $muestras = explode(',', (string) ($bloque['valores'] ?? ''));
+                foreach ($espacios as $index => $espacio) {
+                    $numeroEspacio = (int) $espacio;
+                    if ($numeroEspacio >= 1 && $numeroEspacio <= 8 && isset($muestras[$index])) {
+                        $valores[$numeroEspacio] = (int) $muestras[$index];
+                    }
+                }
 
-            if (! isset($totalesPorVariedad[$variedad])) {
-                $totalesPorVariedad[$variedad] = 0.0;
+                $suma = array_sum($valores);
+                $promedio = $suma / 8;
+                $numeroRealCamas = (int) ($bloque['numero_real_camas'] ?? 0);
+                $proyeccionBloque = $promedio * $numeroRealCamas;
+
+                $totalSemanal += $proyeccionBloque;
+
+                $variedad = (string) ($bloque['variedad'] ?? '');
+                $color = (string) ($bloque['color'] ?? '');
+
+                if (! isset($totalesPorVariedad[$variedad])) {
+                    $totalesPorVariedad[$variedad] = 0.0;
+                }
+                $totalesPorVariedad[$variedad] += $proyeccionBloque;
+
+                if (! isset($totalesPorColor[$color])) {
+                    $totalesPorColor[$color] = 0.0;
+                }
+                $totalesPorColor[$color] += $proyeccionBloque;
+
+                $detalle[] = [
+                    'id_bloque' => $idBloque,
+                    'nombre_bloque' => (string) ($bloque['nombre_bloque'] ?? ''),
+                    'id_bloque_variedad' => (int) ($bloque['id_bloque_variedad'] ?? 0),
+                    'id_variedad' => (int) ($bloque['id_variedad'] ?? 0),
+                    'variedad' => $variedad,
+                    'color' => $color,
+                    'numero_real_camas' => $numeroRealCamas,
+                    'muestras' => array_values($valores),
+                    'promedio_muestra' => round($promedio, 4),
+                    'proyeccion_bloque' => round($proyeccionBloque, 4),
+                ];
             }
-            $totalesPorVariedad[$variedad] += $proyeccionBloque;
 
-            if (! isset($totalesPorColor[$color])) {
-                $totalesPorColor[$color] = 0.0;
-            }
-            $totalesPorColor[$color] += $proyeccionBloque;
+            usort($detalle, static fn (array $a, array $b): int => [$a['nombre_bloque'], $a['variedad']] <=> [$b['nombre_bloque'], $b['variedad']]);
+            $totalRojo = array_sum(array_filter(
+                $totalesPorColor,
+                static fn (float $total, string $color): bool => strtolower($color) === 'rojo',
+                ARRAY_FILTER_USE_BOTH,
+            ));
 
-            $detalle[] = [
-                'id_bloque' => $idBloque,
-                'nombre_bloque' => (string) ($bloque->nombre ?? ''),
-                'id_variedad' => (int) ($bloque->id_variedad ?? 0),
-                'variedad' => $variedad,
-                'color' => $color,
-                'numero_real_camas' => $numeroRealCamas,
-                'muestras' => array_values($valores),
-                'promedio_muestra' => round($promedio, 4),
-                'proyeccion_bloque' => round($proyeccionBloque, 4),
+            return [
+                'id_proyeccion_semana' => $idProyeccionSemana,
+                'anio' => (int) ($semana['anio'] ?? 0),
+                'numero_semana' => (int) ($semana['numero_semana'] ?? 0),
+                'nombre_semana' => $semana['nombre_semana'] ?? null,
+                'fecha_inicio' => $semana['fecha_inicio'] ?? null,
+                'fecha_fin' => $semana['fecha_fin'] ?? null,
+                'estado' => $semana['estado'] ?? null,
+                'total_semanal' => round($totalSemanal, 4),
+                'total_rojo' => round($totalRojo, 4),
+                'totales_por_variedad' => array_map(static fn (float $v) => round($v, 4), $totalesPorVariedad),
+                'totales_por_color' => array_map(static fn (float $v) => round($v, 4), $totalesPorColor),
+                'bloques' => $detalle,
             ];
+        } catch (ApiException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new ApiException('Error al calcular proyección: ' . $e->getMessage(), 500);
         }
-
-        usort($detalle, static fn (array $a, array $b) => strcmp($a['nombre_bloque'], $b['nombre_bloque']));
-
-        $totalRojo = (float) ($totalesPorColor['Rojo'] ?? $totalesPorColor['rojo'] ?? $totalesPorColor['ROJO'] ?? 0.0);
-
-        return [
-            'id_proyeccion_semana' => $idProyeccionSemana,
-            'anio' => (int) ($semana['anio'] ?? 0),
-            'numero_semana' => (int) ($semana['numero_semana'] ?? 0),
-            'nombre_semana' => $semana['nombre_semana'] ?? null,
-            'fecha_inicio' => $semana['fecha_inicio'] ?? null,
-            'fecha_fin' => $semana['fecha_fin'] ?? null,
-            'estado' => $semana['estado'] ?? null,
-            'total_semanal' => round($totalSemanal, 4),
-            'total_rojo' => round($totalRojo, 4),
-            'totales_por_variedad' => array_map(static fn (float $v) => round($v, 4), $totalesPorVariedad),
-            'totales_por_color' => array_map(static fn (float $v) => round($v, 4), $totalesPorColor),
-            'bloques' => $detalle,
-        ];
     }
 }

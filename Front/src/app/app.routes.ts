@@ -8,6 +8,8 @@ import {
 import { AdminLayoutComponent } from './layout/admin-layout.component';
 import { BloquesListComponent } from './features/proyecciones/bloques-list.component';
 import { BloqueFormComponent } from './features/proyecciones/bloque-form.component';
+import { VariedadesListComponent } from './features/proyecciones/variedades-list.component';
+import { VariedadFormComponent } from './features/proyecciones/variedad-form.component';
 import { SemanasListComponent } from './features/proyecciones/semanas-list.component';
 import { SemanaFormComponent } from './features/proyecciones/semana-form.component';
 import { SemanaDetalleComponent } from './features/proyecciones/semana-detalle.component';
@@ -616,6 +618,9 @@ export const routes: Routes = [
           { path: 'semanas/:id', loadComponent: () => SemanaDetalleComponent },
           { path: 'semanas/:idProyeccionSemana/bloques/:idBloque/muestras', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_CREAR'] }, loadComponent: () => MuestraCapturaComponent },
           { path: 'semanas/:id/proyeccion', loadComponent: () => ProyeccionGraficoComponent },
+          { path: 'variedades', loadComponent: () => VariedadesListComponent },
+          { path: 'variedades/nuevo', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_ADMINISTRAR'] }, loadComponent: () => VariedadFormComponent },
+          { path: 'variedades/:id/editar', canActivate: [permissionGuard], data: { permissions: ['PROYECCIONES_ADMINISTRAR'] }, loadComponent: () => VariedadFormComponent },
         ],
       },
 

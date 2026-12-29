@@ -16,7 +16,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         <h1>Gráfico de proyección – Semana #{{ calculada()?.numero_semana }} · {{ calculada()?.anio }}</h1>
         <p class="muted">Resultado calculado: promedio de 8 muestras × número real de camas por bloque.</p>
       </div>
-      <a [routerLink]="'/proyecciones/semanas'" class="btn secondary">Volver a semanas</a>
+      <a [routerLink]="'/admin/proyecciones/semanas'" class="btn secondary">Volver a semanas</a>
     </div>
 
     @if (error()) { <div class="alert error">{{ error() }}</div> }

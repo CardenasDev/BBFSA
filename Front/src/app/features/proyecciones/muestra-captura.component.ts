@@ -5,6 +5,8 @@ import { ProyeccionService } from '../../core/services/proyeccion.service';
 import { AuthService } from '../../core/services/auth.service';
 import { Muestra, SaveMuestraPayload } from '../../core/models/proyeccion.models';
 import { apiErrorMessage } from '../../shared/api-error';
+import { forkJoin } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 
 @Component({
   standalone: true,
@@ -16,7 +18,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         <h1>Captura de valores – {{ bloqueNombre }}</h1>
         <p class="muted">Ingrese la cantidad observada en cada uno de los 8 espacios de muestra.</p>
       </div>
-      <a [routerLink]="'/proyecciones/semanas/' + idSemana" class="btn secondary">Volver a la semana</a>
+      <a [routerLink]="'/admin/proyecciones/semanas/' + idSemana" class="btn secondary">Volver a la semana</a>
     </div>
 
     <section class="panel">
@@ -34,7 +36,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         </div>
 
         <div class="modal-actions">
-          <button class="btn secondary" type="button" [routerLink]="'/proyecciones/semanas/' + idSemana">Cancelar</button>
+          <button class="btn secondary" type="button" [routerLink]="'/admin/proyecciones/semanas/' + idSemana">Cancelar</button>
           <button class="btn primary" type="submit" [disabled]="guardando()">Guardar valores</button>
         </div>
       </form>
@@ -56,11 +58,26 @@ export class MuestraCapturaComponent implements OnInit {
   readonly error = signal('');
   readonly guardando = signal(false);
 
+  ngOnInit(): void {
+    const semanaId = this.route.snapshot.paramMap.get('idProyeccionSemana');
+    const bloqueId = this.route.snapshot.paramMap.get('idBloque');
+    if (semanaId && bloqueId) {
+      this.idSemana = +semanaId;
+      this.idBloque = +bloqueId;
+      for (const espacio of this.espacios) {
+        this.valores[espacio] = 0;
+      }
+      this.cargarMuestras();
+    }
+  }
+
   cargarMuestras(): void {
     this.service.listMuestras(this.idSemana, this.idBloque).subscribe({
       next: (muestras) => {
         for (const m of muestras) {
-          this.valores[m.numero_espacio] = m.valor;
+          if (m.numero_espacio >= 1 && m.numero_espacio <= 8) {
+            this.valores[m.numero_espacio] = m.valor;
+          }
         }
       },
       error: (err) => this.error.set(apiErrorMessage(err, 'No fue posible cargar las muestras.')),
@@ -81,14 +98,11 @@ export class MuestraCapturaComponent implements OnInit {
       return this.service.saveMuestra(payload);
     });
 
-    // Guardamos todas las muestras; en producción podrías usar un endpoint batch
-    const primera = guardas[0];
-    primera.subscribe({
+    forkJoin(guardas).pipe(finalize(() => this.guardando.set(false))).subscribe({
       next: () => {
-        this.router.navigate(['/proyecciones/semanas', this.idSemana]);
+        this.router.navigate(['/admin/proyecciones/semanas', this.idSemana]);
       },
       error: (err) => this.error.set(apiErrorMessage(err, 'No fue posible guardar los valores.')),
-      complete: () => this.guardando.set(false),
     });
   }
 }

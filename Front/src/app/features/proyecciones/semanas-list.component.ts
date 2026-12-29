@@ -16,7 +16,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         <p class="muted">Lista de semanas creadas para capturar y consultar proyecciones de producción.</p>
       </div>
       @if (auth.hasPermission('PROYECCIONES_CREAR')) {
-        <a [routerLink]="'/proyecciones/semanas/nuevo'" class="btn primary">Nueva semana</a>
+        <a [routerLink]="'/admin/proyecciones/semanas/nuevo'" class="btn primary">Nueva semana</a>
       }
     </div>
 
@@ -46,7 +46,7 @@ import { apiErrorMessage } from '../../shared/api-error';
                   </span>
                 </td>
                 <td>
-                  <a [routerLink]="'/proyecciones/semanas/' + s.id_proyeccion_semana" class="btn small">Ver</a>
+                  <a [routerLink]="'/admin/proyecciones/semanas/' + s.id_proyeccion_semana" class="btn small">Ver</a>
                 </td>
               </tr>
             } @empty {

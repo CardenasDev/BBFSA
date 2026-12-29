@@ -17,7 +17,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         <h1>{{ editMode() ? 'Editar semana' : 'Nueva semana' }}</h1>
         <p class="muted">Define el año, número de semana y fechas de la proyección.</p>
       </div>
-      <a [routerLink]="'/proyecciones/semanas'" class="btn secondary">Volver</a>
+      <a [routerLink]="'/admin/proyecciones/semanas'" class="btn secondary">Volver</a>
     </div>
 
     <section class="panel">
@@ -49,7 +49,7 @@ import { apiErrorMessage } from '../../shared/api-error';
         </label>
 
         <div class="modal-actions">
-          <button class="btn secondary" type="button" [routerLink]="'/proyecciones/semanas'">Cancelar</button>
+          <button class="btn secondary" type="button" [routerLink]="'/admin/proyecciones/semanas'">Cancelar</button>
           <button class="btn primary" type="submit" [disabled]="loading()">
             {{ editMode() ? 'Actualizar' : 'Crear' }}
           </button>

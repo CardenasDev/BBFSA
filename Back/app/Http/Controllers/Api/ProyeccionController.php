@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Requests\SaveBloqueRequest;
+use App\Http\Requests\SaveBloqueVariedadRequest;
 use App\Http\Requests\SaveMuestraRequest;
 use App\Http\Requests\SaveSemanaRequest;
 use App\Http\Requests\SaveVariedadRequest;
@@ -84,6 +85,51 @@ class ProyeccionController extends ApiController
         $activo = $request->boolean('activo', true);
         $this->proyeccion->setBloqueEstado($id, $activo);
         return $this->success(null, 'Bloque ' . ($activo ? 'activado' : 'inactivado') . ' correctamente.');
+    }
+
+    public function bloqueVariedades(int $idBloque): JsonResponse
+    {
+        return $this->success($this->proyeccion->bloqueVariedades($idBloque));
+    }
+
+    public function storeBloqueVariedad(SaveBloqueVariedadRequest $request, int $idBloque): JsonResponse
+    {
+        return $this->success(
+            $this->proyeccion->saveBloqueVariedad(
+                $request->validated(),
+                $idBloque,
+                null,
+                $this->actorId($request),
+                $this->context($request),
+            ),
+            'Variedad asignada al bloque correctamente.',
+            201,
+        );
+    }
+
+    public function updateBloqueVariedad(SaveBloqueVariedadRequest $request, int $idBloque, int $idBloqueVariedad): JsonResponse
+    {
+        return $this->success(
+            $this->proyeccion->saveBloqueVariedad(
+                $request->validated(),
+                $idBloque,
+                $idBloqueVariedad,
+                $this->actorId($request),
+                $this->context($request),
+            ),
+            'Variedad del bloque actualizada correctamente.',
+        );
+    }
+
+    public function destroyBloqueVariedad(int $idBloque, int $idBloqueVariedad, Request $request): JsonResponse
+    {
+        $this->proyeccion->deleteBloqueVariedad(
+            $idBloque,
+            $idBloqueVariedad,
+            $this->actorId($request),
+            $this->context($request),
+        );
+        return $this->success(null, 'Variedad eliminada del bloque correctamente.');
     }
 
     /* ----------------------------------------------------------------

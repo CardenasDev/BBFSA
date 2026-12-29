@@ -5,11 +5,13 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api.models';
 import {
   Bloque,
+  BloqueVariedad,
   Muestra,
   ProyeccionCalculada,
   Semana,
   Variedad,
   SaveBloquePayload,
+  SaveBloqueVariedadPayload,
   SaveMuestraPayload,
   SaveSemanaPayload,
   SaveVariedadPayload,
@@ -36,6 +38,16 @@ export class ProyeccionService {
     return this.http
       .post<ApiResponse<Variedad>>(`${this.base}/variedades`, payload)
       .pipe(map((r) => r.data));
+  }
+
+  getVariedadByNombre(nombre: string): Observable<Variedad | null> {
+    return this.http
+      .get<ApiResponse<Variedad[]>>(`${this.base}/variedades`, {
+        params: { includeInactive: 'true' },
+      })
+      .pipe(
+        map((r) => (r.data ?? []).find((v) => v.nombre.toLowerCase() === nombre.toLowerCase()) ?? null)
+      );
   }
 
   updateVariedad(id: number, payload: SaveVariedadPayload): Observable<Variedad> {
@@ -77,6 +89,40 @@ export class ProyeccionService {
   toggleBloqueEstado(id: number, activo: boolean): Observable<void> {
     return this.http
       .patch<ApiResponse<null>>(`${this.base}/bloques/${id}/estado`, { activo })
+      .pipe(map(() => undefined));
+  }
+
+  listBloqueVariedades(idBloque: number): Observable<BloqueVariedad[]> {
+    return this.http
+      .get<ApiResponse<BloqueVariedad[]>>(`${this.base}/bloques/${idBloque}/variedades`)
+      .pipe(map((r) => r.data ?? []));
+  }
+
+  createBloqueVariedad(
+    idBloque: number,
+    payload: SaveBloqueVariedadPayload,
+  ): Observable<BloqueVariedad> {
+    return this.http
+      .post<ApiResponse<BloqueVariedad>>(`${this.base}/bloques/${idBloque}/variedades`, payload)
+      .pipe(map((r) => r.data));
+  }
+
+  updateBloqueVariedad(
+    idBloque: number,
+    idBloqueVariedad: number,
+    payload: SaveBloqueVariedadPayload,
+  ): Observable<BloqueVariedad> {
+    return this.http
+      .put<ApiResponse<BloqueVariedad>>(
+        `${this.base}/bloques/${idBloque}/variedades/${idBloqueVariedad}`,
+        payload,
+      )
+      .pipe(map((r) => r.data));
+  }
+
+  deleteBloqueVariedad(idBloque: number, idBloqueVariedad: number): Observable<void> {
+    return this.http
+      .delete<ApiResponse<null>>(`${this.base}/bloques/${idBloque}/variedades/${idBloqueVariedad}`)
       .pipe(map(() => undefined));
   }
 

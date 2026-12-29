@@ -310,6 +310,18 @@ export class AdminLayoutComponent {
         { label: 'Limpieza', icon: 'L', route: '/admin/parameters/limpieza', permissions: ['ARCHIVOS_LIMPIEZA_VER'] },
       ],
     },
+    {
+      label: 'Proyecciones',
+      icon: 'PY',
+      route: '/admin/proyecciones/bloques',
+      menuKey: 'proyecciones',
+      permissions: ['PROYECCIONES_VER'],
+      children: [
+        { label: 'Variedades', icon: 'V', route: '/admin/proyecciones/variedades', permissions: ['PROYECCIONES_VER'] },
+        { label: 'Bloques', icon: 'B', route: '/admin/proyecciones/bloques', permissions: ['PROYECCIONES_VER'] },
+        { label: 'Semanas', icon: 'S', route: '/admin/proyecciones/semanas', permissions: ['PROYECCIONES_VER'] },
+      ],
+    },
     { label: 'Mi perfil', icon: 'M', route: '/admin/profile', permissions: ['MI_PERFIL_VER'] },
   ];
 
@@ -386,6 +398,11 @@ export class AdminLayoutComponent {
 
     if (path.startsWith('/admin/parameters')) {
       this.openMenu.set('parameters');
+      return;
+    }
+
+    if (path.startsWith('/admin/proyecciones')) {
+      this.openMenu.set('proyecciones');
       return;
     }
 

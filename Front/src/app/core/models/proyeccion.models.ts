@@ -6,8 +6,19 @@ export interface Variedad {
   activo: boolean;
 }
 
+export interface BloqueVariedad {
+  id_bloque_variedad: number;
+  id_bloque: number;
+  id_variedad: number;
+  variedad: string;
+  color: string;
+  numero_real_camas: number;
+  activo: boolean;
+}
+
 export interface Bloque {
   id_bloque: number;
+  id_bloque_variedad: number | null;
   nombre: string;
   id_variedad: number;
   variedad: string;
@@ -75,6 +86,12 @@ export interface SaveVariedadPayload {
 export interface SaveBloquePayload {
   id_bloque?: number;
   nombre: string;
+  id_variedad: number;
+  numero_real_camas: number;
+  activo?: boolean;
+}
+
+export interface SaveBloqueVariedadPayload {
   id_variedad: number;
   numero_real_camas: number;
   activo?: boolean;

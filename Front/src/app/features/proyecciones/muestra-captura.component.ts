@@ -51,6 +51,11 @@ export class MuestraCapturaComponent implements OnInit {
   idBloque = 0;
   readonly bloqueNombre = '';
 
+  readonly espacios = [1, 2, 3, 4, 5, 6, 7, 8];
+  readonly valores: { [key: number]: number } = {};
+  readonly error = signal('');
+  readonly guardando = signal(false);
+
   cargarMuestras(): void {
     this.service.listMuestras(this.idSemana, this.idBloque).subscribe({
       next: (muestras) => {
